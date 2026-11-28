@@ -11,6 +11,7 @@
 	import { resolve } from "$app/paths";
 
 	import CodeBlock from "../site/CodeBlock.svelte";
+	import HeroDemo from "../site/HeroDemo.svelte";
 	import InstallCommand from "../site/InstallCommand.svelte";
 	import Resizable from "../site/Resizable.svelte";
 	import { SITE_NAME } from "../site/site";
@@ -95,18 +96,31 @@
 	<meta name="description" content={description} />
 </svelte:head>
 
-<main class="container">
-	<section class="hero">
-		<h1>Middle ellipsis for Svelte</h1>
-		<p class="lead">
-			Truncates long text in the middle and keeps the end in view, so file names keep their
-			extension and IDs keep their last digits. The ellipsis sits right against the end, at any
-			width.
-		</p>
-		<InstallCommand />
-	</section>
+<section class="hero">
+	<div class="container hero-grid">
+		<div class="hero-copy">
+			<p class="eyebrow">Svelte 5 component</p>
+			<h1>Cut in the middle. Keep the end.</h1>
+			<p class="lead">
+				<code>MiddleEllipsis</code> truncates long text in the middle, so file names keep their
+				extension and IDs keep their last digits. The ellipsis sits right against the end, at any
+				width.
+			</p>
+			<div class="actions">
+				<a class="button primary" href={resolve("/docs")}>Read the docs</a>
+				<a class="button" href="#playground">Try the playground</a>
+			</div>
+			<InstallCommand />
+		</div>
+		<div class="hero-demo">
+			<HeroDemo />
+		</div>
+	</div>
+</section>
 
-	<section class="playground" aria-labelledby="playground-title">
+<main class="container">
+
+	<section class="playground" id="playground" aria-labelledby="playground-title">
 		<h2 id="playground-title" class="visually-hidden">Playground</h2>
 		<div class="stage">
 			<div class="box" style:width="{width}px">
@@ -189,32 +203,36 @@
 		</div>
 	</section>
 
-	<section aria-labelledby="files-title">
-		<h2 id="files-title">In a list</h2>
-		<p>Drag the handle: every name keeps its extension.</p>
-		<Resizable width={384} label="Resize the list">
-			<ul class="files boxed">
-				{#each files as file (file)}
-					<li><MiddleEllipsis text={file} split={tail(8)} /></li>
-				{/each}
-			</ul>
-		</Resizable>
+	<section class="pair" aria-labelledby="files-title">
+		<div>
+			<h2 id="files-title">In a list</h2>
+			<p>Drag the handle: every name keeps its extension.</p>
+			<Resizable width={384} label="Resize the list">
+				<ul class="files boxed">
+					{#each files as file (file)}
+						<li><MiddleEllipsis text={file} split={tail(8)} /></li>
+					{/each}
+				</ul>
+			</Resizable>
+		</div>
 		<CodeBlock code={LIST_EXAMPLE} title="FileList.svelte" />
 	</section>
 
-	<section aria-labelledby="usage-title">
-		<h2 id="usage-title">Usage</h2>
-		<p>
-			Import <code>MiddleEllipsis</code>, give its container a width, and pick what stays
-			visible with <code>split</code>. Font, size and colour are inherited.
-		</p>
-		<Resizable width={192} label="Resize the usage example">
-			<div class="demo-text">
-				<MiddleEllipsis text="quarterly-report-final-version-2.pdf" split={tail(8)} />
-			</div>
-		</Resizable>
+	<section class="pair" aria-labelledby="usage-title">
+		<div>
+			<h2 id="usage-title">Usage</h2>
+			<p>
+				Import <code>MiddleEllipsis</code>, give its container a width, and pick what stays
+				visible with <code>split</code>. Font, size and colour are inherited.
+			</p>
+			<Resizable width={192} label="Resize the usage example">
+				<div class="demo-text">
+					<MiddleEllipsis text="quarterly-report-final-version-2.pdf" split={tail(8)} />
+				</div>
+			</Resizable>
+			<p><a href={resolve("/docs")}>Full documentation →</a></p>
+		</div>
 		<CodeBlock code={QUICK_START} title="FileName.svelte" />
-		<p><a href={resolve("/docs")}>Full documentation →</a></p>
 	</section>
 </main>
 
@@ -224,14 +242,75 @@
 		display: flex;
 		flex-direction: column;
 		gap: 3.5rem;
-		max-width: 52rem;
+	}
+
+	.hero {
+		padding: 3rem 0;
+		border-bottom: 1px solid var(--border);
+	}
+
+	.hero-grid {
+		display: grid;
+		gap: 2.5rem;
+		align-items: center;
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	@media (min-width: 900px) {
+		.hero {
+			padding: 5rem 0 4rem;
+		}
+
+		.hero-grid {
+			grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+			gap: 3rem;
+		}
+	}
+
+	.eyebrow {
+		margin: 0 0 0.75rem;
+		font-size: 0.8rem;
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--accent-text);
 	}
 
 	h1 {
-		margin: 0 0 1rem;
-		font-size: clamp(2rem, 6vw, 3rem);
-		line-height: 1.1;
+		margin: 0;
+		font-size: clamp(2.25rem, 6vw, 3.75rem);
+		line-height: 1.05;
 		letter-spacing: -0.03em;
+	}
+
+	.lead {
+		margin: 1.25rem 0 1.75rem;
+		font-size: 1.125rem;
+		color: var(--text-muted);
+		max-width: 34rem;
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		margin-bottom: 1.75rem;
+	}
+
+	.hero-demo {
+		display: flex;
+		align-items: center;
+		min-height: 16rem;
+		padding: 2rem 1.5rem;
+		border: 1px solid var(--border);
+		border-radius: 16px;
+		background:
+			radial-gradient(
+				circle at 50% 0%,
+				color-mix(in srgb, var(--accent) 12%, transparent),
+				transparent 70%
+			),
+			var(--surface-muted);
 	}
 
 	h2 {
@@ -240,13 +319,26 @@
 		letter-spacing: -0.01em;
 	}
 
-	section > p {
+	/* Prose keeps a readable line length on the wide page. */
+	section > p,
+	.pair p {
 		color: var(--text-muted);
+		max-width: 46rem;
 	}
 
-	.lead {
-		font-size: 1.1rem;
-		margin: 0 0 1.5rem;
+	/* A demo with its text, and its code beside it on wide screens. */
+	.pair {
+		display: grid;
+		gap: 1.5rem;
+		grid-template-columns: minmax(0, 1fr);
+		align-items: start;
+	}
+
+	@media (min-width: 900px) {
+		.pair {
+			grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+			gap: 3rem;
+		}
 	}
 
 	.playground {
