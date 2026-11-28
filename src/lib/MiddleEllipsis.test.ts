@@ -124,6 +124,18 @@ describe("MiddleEllipsis", () => {
 					style: "font: 17.6px sans-serif",
 				});
 				const full = rect(host).width;
+				// One more character adds at most about the widest one, in whatever font is installed.
+				// Letters that join can change shape, so a pixel more.
+				const widest = Math.max(
+					...[...new Set(text)].map((character) => {
+						const probe = document.createElement("span");
+						probe.textContent = character;
+						host.append(probe);
+						const width = rect(probe).width;
+						probe.remove();
+						return width;
+					}),
+				);
 				for (let width = 20; width < full - 1; width += 3.3) {
 					host.style.maxWidth = `${width}px`;
 					await vi.waitFor(() => {
@@ -136,7 +148,7 @@ describe("MiddleEllipsis", () => {
 						);
 						// Never more than a character short.
 						expect(rect(slot).width - rect(line).width, context).toBeLessThan(
-							17.6,
+							widest + 1,
 						);
 					});
 				}
