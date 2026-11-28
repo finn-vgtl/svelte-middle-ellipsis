@@ -37,9 +37,11 @@
 		},
 	];
 
-	/** How narrow the box ends up, as a share of the width it starts at, but never below `MIN`. */
-	const END = 0.55;
-	const MIN = 200;
+	/** How narrow the box ends up after loading, as a share of its width, but never below `END_MIN`. */
+	const END = 0.7;
+	const END_MIN = 200;
+	/** As narrow as the box can be dragged, handle included: there, the rows show just the ellipsis. */
+	const MIN = 141;
 	const DURATION = 2400;
 
 	let frame: HTMLDivElement | undefined = $state();
@@ -50,7 +52,7 @@
 		const element = frame;
 		if (!element) return;
 		const full = element.clientWidth;
-		const target = Math.min(full, Math.max(MIN, Math.round(full * END)));
+		const target = Math.min(full, Math.max(END_MIN, Math.round(full * END)));
 		if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
 			width = target;
 			return;
@@ -90,7 +92,7 @@
 </script>
 
 <div class="frame" bind:this={frame}>
-	<Resizable bind:width label="Resize the examples">
+	<Resizable bind:width minWidth={MIN} label="Resize the examples">
 		<ul class="files boxed">
 			{#each rows as row (row.kind)}
 				<li>
