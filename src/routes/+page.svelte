@@ -230,11 +230,18 @@
 					<MiddleEllipsis text="quarterly-report-final-version-2.pdf" split={tail(8)} />
 				</div>
 			</Resizable>
-			<p><a href={resolve("/docs")}>Full documentation →</a></p>
 		</div>
 		<CodeBlock code={QUICK_START} title="FileName.svelte" />
 	</section>
 </main>
+
+<section class="cta" aria-labelledby="cta-title">
+	<div class="container">
+		<h2 id="cta-title">Ready to keep the end in view?</h2>
+		<p>Every prop, split helper and option is covered in the docs.</p>
+		<a class="button primary" href={resolve("/docs")}>Read the docs</a>
+	</div>
+</section>
 
 <style>
 	main {
@@ -324,6 +331,23 @@
 	.pair p {
 		color: var(--text-muted);
 		max-width: 46rem;
+	}
+
+	.cta {
+		padding: 4rem 0;
+		border-top: 1px solid var(--border);
+		text-align: center;
+	}
+
+	.cta h2 {
+		font-size: 1.75rem;
+		line-height: 1.2;
+		letter-spacing: -0.02em;
+	}
+
+	.cta p {
+		margin: 0 0 1.5rem;
+		color: var(--text-muted);
 	}
 
 	/* A demo with its text, and its code beside it on wide screens. */
@@ -478,10 +502,6 @@
 
 	section > :global(.resizable) + :global(.code-block),
 	:global(.code-block) + :global(.code-block) {
-		margin-top: 1.5rem;
-	}
-
-	:global(.code-block) + p {
 		margin-top: 1.5rem;
 	}
 
