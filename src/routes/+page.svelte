@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { afterLast, fileName, MiddleEllipsis } from "#lib";
+	import {
+		afterLast,
+		fileName,
+		MiddleEllipsis,
+		type SplitFunction,
+	} from "#lib";
 
 	import CodeBlock from "../site/CodeBlock.svelte";
 	import InstallCommand from "../site/InstallCommand.svelte";
@@ -13,10 +18,36 @@
 	const description =
 		"Middle ellipsis for Svelte 5. Truncates text in the middle with plain CSS, keeps the end visible, and puts the ellipsis right up against it.";
 
-	let text = $state("quarterly-report-final-version-2.pdf");
+	/** The playground's `split` choices, each with a text that shows it off. */
+	const presets: { label: string; split?: SplitFunction; sample: string }[] = [
+		{
+			label: "none (endChars)",
+			sample: "quarterly-report-final-version-2.pdf",
+		},
+		{
+			label: "fileName({ before: 2 })",
+			split: fileName({ before: 2 }),
+			sample: "quarterly-report-final-version-2.pdf",
+		},
+		{
+			label: 'afterLast("/", { head: 4 })',
+			split: afterLast("/", { head: 4 }),
+			sample: "src/routes/settings/notifications/+page.svelte",
+		},
+	];
+
+	let text = $state(presets[0].sample);
 	let width = $state(220);
 	let endChars = $state(8);
+	let preset = $state(0);
 	let truncated = $state(false);
+
+	/** Switches the preset, and the text along with it unless it was edited. */
+	const choosePreset = (index: number) => {
+		if (presets.some(({ sample }) => sample === text))
+			text = presets[index].sample;
+		preset = index;
+	};
 
 	const files = [
 		"IMG_20261114_183522_HDR.jpg",
@@ -81,7 +112,7 @@
 		<h2 id="playground-title" class="visually-hidden">Playground</h2>
 		<div class="stage">
 			<div class="box" style:width="{width}px">
-				<MiddleEllipsis {text} {endChars} bind:truncated />
+				<MiddleEllipsis {text} {endChars} split={presets[preset].split} bind:truncated />
 			</div>
 		</div>
 		<div class="controls">
@@ -96,6 +127,17 @@
 			<label class="field">
 				<span>endChars <output>{endChars}</output></span>
 				<input type="range" min="0" max="20" bind:value={endChars} />
+			</label>
+			<label class="field">
+				<span>split</span>
+				<select
+					value={preset}
+					onchange={(event) => choosePreset(Number(event.currentTarget.value))}
+				>
+					{#each presets as { label }, index (label)}
+						<option value={index}>{label}</option>
+					{/each}
+				</select>
 			</label>
 			<p class="status" aria-live="polite">{truncated ? "Truncated" : "Fits"}</p>
 		</div>
@@ -149,36 +191,6 @@
 		</ul>
 	</section>
 
-	<section aria-labelledby="split-title">
-		<h2 id="split-title">Choosing what stays visible</h2>
-		<p>
-			Pass <code>split</code> to pick the end from the text itself, such as everything after the
-			last <code>/</code>, and optionally a head that stays visible at the beginning. When space
-			runs out, the middle goes first, then the head, and the end last.
-		</p>
-		<ul class="files">
-			<li>
-				<MiddleEllipsis
-					text="src/routes/settings/notifications/+page.svelte"
-					split={afterLast("/", { head: 4 })}
-				/>
-			</li>
-			<li>
-				<MiddleEllipsis
-					text="quarterly-report-final-version-2.pdf"
-					split={fileName({ before: 2 })}
-				/>
-			</li>
-			<li>
-				<MiddleEllipsis
-					text="INV-2026-000417-EXAMPLE-CORP"
-					split={(text) => ({ head: text.indexOf("-") + 1, end: text.length - 4 })}
-				/>
-			</li>
-		</ul>
-		<CodeBlock code={SPLIT_EXAMPLE} title="Split.svelte" />
-	</section>
-
 	<section id="usage" aria-labelledby="usage-title">
 		<h2 id="usage-title">Usage</h2>
 		<p>
@@ -213,6 +225,36 @@
 		</ul>
 	</section>
 
+	<section aria-labelledby="split-title">
+		<h2 id="split-title">Choosing what stays visible</h2>
+		<p>
+			Pass <code>split</code> to pick the end from the text itself, such as everything after the
+			last <code>/</code>, and optionally a head that stays visible at the beginning. When space
+			runs out, the middle goes first, then the head, and the end last.
+		</p>
+		<ul class="files narrow">
+			<li>
+				<MiddleEllipsis
+					text="src/routes/settings/notifications/+page.svelte"
+					split={afterLast("/", { head: 4 })}
+				/>
+			</li>
+			<li>
+				<MiddleEllipsis
+					text="quarterly-report-final-version-2.pdf"
+					split={fileName({ before: 2 })}
+				/>
+			</li>
+			<li>
+				<MiddleEllipsis
+					text="INV-2026-000417-EXAMPLE-CORP"
+					split={(text) => ({ head: text.indexOf("-") + 1, end: text.length - 4 })}
+				/>
+			</li>
+		</ul>
+		<CodeBlock code={SPLIT_EXAMPLE} title="Split.svelte" />
+	</section>
+
 	<section id="props" aria-labelledby="props-title">
 		<h2 id="props-title">Props</h2>
 		<div class="table-wrap">
@@ -223,10 +265,10 @@
 				<tbody>
 					{#each props as prop (prop.name)}
 						<tr>
-							<td><code>{prop.name}</code></td>
-							<td><code>{prop.type}</code></td>
-							<td><code>{prop.fallback}</code></td>
-							<td>{prop.body}</td>
+							<td class="name"><code>{prop.name}</code></td>
+							<td class="type"><code>{prop.type}</code></td>
+							<td class="fallback" class:none={prop.fallback === "—"}><code>{prop.fallback}</code></td>
+							<td class="body">{prop.body}</td>
 						</tr>
 					{/each}
 				</tbody>
@@ -319,7 +361,8 @@
 		grid-column: 1 / -1;
 	}
 
-	.field input[type="text"] {
+	.field input[type="text"],
+	.field select {
 		font: inherit;
 		font-size: 0.95rem;
 		padding: 0.45rem 0.6rem;
@@ -327,6 +370,13 @@
 		border-radius: 6px;
 		background: var(--surface);
 		color: var(--text);
+	}
+
+	/* As tall as the select, so labels and controls line up across the row. */
+	.field input[type="range"],
+	.field select {
+		height: 2.25rem;
+		margin: 0;
 	}
 
 	.field input[type="range"] {
@@ -408,6 +458,15 @@
 		border-top: 1px solid var(--border);
 	}
 
+	/* Narrow enough that the split examples truncate on any screen. */
+	.files.narrow {
+		max-width: 17rem;
+	}
+
+	.files + :global(.code-block) {
+		margin-top: 1.5rem;
+	}
+
 	.notes {
 		padding-left: 1.25rem;
 		color: var(--text-muted);
@@ -451,5 +510,65 @@
 
 	tbody tr {
 		border-top: 1px solid var(--border);
+	}
+
+	/* Names and defaults stay on one line; types only break at spaces. */
+	td code {
+		overflow-wrap: normal;
+	}
+
+	.name,
+	.fallback {
+		white-space: nowrap;
+	}
+
+	.type {
+		min-width: 9rem;
+	}
+
+	/* On phones, each prop becomes a card: name, type and default on one line, then the text. */
+	@media (max-width: 40rem) {
+		thead {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+
+		tbody tr {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: baseline;
+			gap: 0.35rem 0.6rem;
+			padding: 0.75rem 0.9rem;
+		}
+
+		tbody tr:first-child {
+			border-top: 0;
+		}
+
+		td {
+			padding: 0;
+		}
+
+		.type {
+			min-width: 0;
+		}
+
+		.fallback::before {
+			content: "default ";
+			color: var(--text-muted);
+			font-size: 0.8rem;
+		}
+
+		.fallback.none {
+			display: none;
+		}
+
+		.body {
+			flex-basis: 100%;
+			color: var(--text-muted);
+		}
 	}
 </style>
