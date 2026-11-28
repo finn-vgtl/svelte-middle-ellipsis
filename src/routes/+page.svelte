@@ -149,36 +149,6 @@
 		</ul>
 	</section>
 
-	<section aria-labelledby="split-title">
-		<h2 id="split-title">Choosing what stays visible</h2>
-		<p>
-			Pass <code>split</code> to pick the end from the text itself, such as everything after the
-			last <code>/</code>, and optionally a head that stays visible at the beginning. When space
-			runs out, the middle goes first, then the head, and the end last.
-		</p>
-		<ul class="files">
-			<li>
-				<MiddleEllipsis
-					text="src/routes/settings/notifications/+page.svelte"
-					split={afterLast("/", { head: 4 })}
-				/>
-			</li>
-			<li>
-				<MiddleEllipsis
-					text="quarterly-report-final-version-2.pdf"
-					split={fileName({ before: 2 })}
-				/>
-			</li>
-			<li>
-				<MiddleEllipsis
-					text="INV-2026-000417-EXAMPLE-CORP"
-					split={(text) => ({ head: text.indexOf("-") + 1, end: text.length - 4 })}
-				/>
-			</li>
-		</ul>
-		<CodeBlock code={SPLIT_EXAMPLE} title="Split.svelte" />
-	</section>
-
 	<section id="usage" aria-labelledby="usage-title">
 		<h2 id="usage-title">Usage</h2>
 		<p>
@@ -213,6 +183,36 @@
 		</ul>
 	</section>
 
+	<section aria-labelledby="split-title">
+		<h2 id="split-title">Choosing what stays visible</h2>
+		<p>
+			Pass <code>split</code> to pick the end from the text itself, such as everything after the
+			last <code>/</code>, and optionally a head that stays visible at the beginning. When space
+			runs out, the middle goes first, then the head, and the end last.
+		</p>
+		<ul class="files narrow">
+			<li>
+				<MiddleEllipsis
+					text="src/routes/settings/notifications/+page.svelte"
+					split={afterLast("/", { head: 4 })}
+				/>
+			</li>
+			<li>
+				<MiddleEllipsis
+					text="quarterly-report-final-version-2.pdf"
+					split={fileName({ before: 2 })}
+				/>
+			</li>
+			<li>
+				<MiddleEllipsis
+					text="INV-2026-000417-EXAMPLE-CORP"
+					split={(text) => ({ head: text.indexOf("-") + 1, end: text.length - 4 })}
+				/>
+			</li>
+		</ul>
+		<CodeBlock code={SPLIT_EXAMPLE} title="Split.svelte" />
+	</section>
+
 	<section id="props" aria-labelledby="props-title">
 		<h2 id="props-title">Props</h2>
 		<div class="table-wrap">
@@ -223,10 +223,10 @@
 				<tbody>
 					{#each props as prop (prop.name)}
 						<tr>
-							<td><code>{prop.name}</code></td>
-							<td><code>{prop.type}</code></td>
-							<td><code>{prop.fallback}</code></td>
-							<td>{prop.body}</td>
+							<td class="name"><code>{prop.name}</code></td>
+							<td class="type"><code>{prop.type}</code></td>
+							<td class="fallback" class:none={prop.fallback === "—"}><code>{prop.fallback}</code></td>
+							<td class="body">{prop.body}</td>
 						</tr>
 					{/each}
 				</tbody>
@@ -408,6 +408,15 @@
 		border-top: 1px solid var(--border);
 	}
 
+	/* Narrow enough that the split examples truncate on any screen. */
+	.files.narrow {
+		max-width: 17rem;
+	}
+
+	.files + :global(.code-block) {
+		margin-top: 1.5rem;
+	}
+
 	.notes {
 		padding-left: 1.25rem;
 		color: var(--text-muted);
@@ -451,5 +460,65 @@
 
 	tbody tr {
 		border-top: 1px solid var(--border);
+	}
+
+	/* Names and defaults stay on one line; types only break at spaces. */
+	td code {
+		overflow-wrap: normal;
+	}
+
+	.name,
+	.fallback {
+		white-space: nowrap;
+	}
+
+	.type {
+		min-width: 9rem;
+	}
+
+	/* On phones, each prop becomes a card: name, type and default on one line, then the text. */
+	@media (max-width: 40rem) {
+		thead {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+
+		tbody tr {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: baseline;
+			gap: 0.35rem 0.6rem;
+			padding: 0.75rem 0.9rem;
+		}
+
+		tbody tr:first-child {
+			border-top: 0;
+		}
+
+		td {
+			padding: 0;
+		}
+
+		.type {
+			min-width: 0;
+		}
+
+		.fallback::before {
+			content: "default ";
+			color: var(--text-muted);
+			font-size: 0.8rem;
+		}
+
+		.fallback.none {
+			display: none;
+		}
+
+		.body {
+			flex-basis: 100%;
+			color: var(--text-muted);
+		}
 	}
 </style>
