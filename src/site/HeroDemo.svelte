@@ -1,23 +1,45 @@
 <!--
 	@component
-	File names in a resizable box that narrows once on load, so the ellipsis shows up without any
+	Different kinds of text, each with the split that suits it, in a resizable box that narrows once on load, so the ellipsis shows up without any
 	interaction, then stays where it stopped for the visitor to drag. Starts narrowed when motion is
 	reduced, and stops the moment the handle is used.
 -->
 <script lang="ts">
-	import { MiddleEllipsis, tail } from "#lib";
+	import { fileName, head, MiddleEllipsis, ratio, tail } from "#lib";
 
 	import Resizable from "./Resizable.svelte";
 
-	const files = [
-		"quarterly-report-final-version-2.pdf",
-		"IMG_20261114_183522_HDR.jpg",
-		"Invoice 2026-0417 — Example Corp.pdf",
-		"🎉 launch-party-photos 🇩🇪.zip",
+	const rows = [
+		{
+			kind: "File",
+			text: "quarterly-report-final-version-2.pdf",
+			split: fileName({ before: 2 }),
+		},
+		{
+			kind: "Path",
+			text: "src/routes/settings/notifications/+page.svelte",
+			split: tail("/"),
+		},
+		{
+			kind: "Email",
+			text: "jane.doe+newsletter@example.com",
+			split: tail("@"),
+		},
+		{
+			kind: "Invoice",
+			text: "INV-2026-000417-EXAMPLE-CORP",
+			split: head("-"),
+		},
+		{
+			kind: "Hash",
+			text: "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+			split: ratio(1 / 3),
+		},
 	];
 
-	/** How narrow the box ends up, as a share of the width it starts at. */
+	/** How narrow the box ends up, as a share of the width it starts at, but never below `MIN`. */
 	const END = 0.55;
+	const MIN = 200;
 	const DURATION = 2400;
 
 	let frame: HTMLDivElement | undefined = $state();
@@ -28,7 +50,7 @@
 		const element = frame;
 		if (!element) return;
 		const full = element.clientWidth;
-		const target = Math.round(full * END);
+		const target = Math.min(full, Math.max(MIN, Math.round(full * END)));
 		if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
 			width = target;
 			return;
@@ -68,10 +90,13 @@
 </script>
 
 <div class="frame" bind:this={frame}>
-	<Resizable bind:width label="Resize the file list">
+	<Resizable bind:width label="Resize the examples">
 		<ul class="files boxed">
-			{#each files as file (file)}
-				<li><MiddleEllipsis text={file} split={tail(8)} /></li>
+			{#each rows as row (row.kind)}
+				<li>
+					<span class="kind">{row.kind}</span>
+					<MiddleEllipsis text={row.text} split={row.split} />
+				</li>
 			{/each}
 		</ul>
 	</Resizable>
@@ -85,6 +110,30 @@
 
 	.frame :global(.resizable) {
 		background: var(--surface);
+	}
+
+	li {
+		display: flex;
+		align-items: baseline;
+		gap: 0.75rem;
+	}
+
+	.kind {
+		flex: none;
+		width: 3.75rem;
+		font-size: 0.75rem;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--text-muted);
+	}
+
+	/* On phones, each kind sits above its text, which keeps the whole width. */
+	@media (max-width: 600px) {
+		li {
+			flex-direction: column;
+			gap: 0.1rem;
+		}
 	}
 
 	.hint {
