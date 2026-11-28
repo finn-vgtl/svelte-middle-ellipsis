@@ -22,8 +22,8 @@
 		},
 		{
 			kind: "Email",
-			text: "jane.doe+newsletter@example.com",
-			split: tail("@"),
+			text: "jane.doe@example-corporation.com",
+			split: head("@"),
 		},
 		{
 			kind: "Invoice",
