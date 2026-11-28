@@ -19,7 +19,6 @@
 		TRUNCATED_EXAMPLE,
 	} from "../site/snippets";
 	import { tooltip } from "../site/tooltip";
-	import TOOLTIP_SOURCE from "../site/tooltip.ts?raw";
 
 	const description =
 		"Middle ellipsis for Svelte 5. Truncates text in the middle with plain CSS, keeps the end visible, and puts the ellipsis right up against it.";
@@ -398,28 +397,31 @@
 			number of characters, or everything from the last delimiter on. The middle goes first and
 			the end last. <code>head</code> keeps the beginning instead: everything after it goes first, then
 			the head is cut at its end.
-			<code>ratio</code> keeps the ellipsis at a fraction of the width.
+			<code>ratio</code> keeps the ellipsis at a fraction of the width. Drag the handle to see each
+			give way.
 		</p>
-		<ul class="files narrow">
-			<li>
-				<MiddleEllipsis
-					text="src/routes/settings/notifications/+page.svelte"
-					split={tail("/")}
-				/>
-			</li>
-			<li>
-				<MiddleEllipsis
-					text="quarterly-report-final-version-2.pdf"
-					split={fileName({ before: 2 })}
-				/>
-			</li>
-			<li>
-				<MiddleEllipsis
-					text="INV-2026-000417-EXAMPLE-CORP"
-					split={head("-")}
-				/>
-			</li>
-		</ul>
+		<Resizable width={272} label="Resize the split examples">
+			<ul class="files boxed">
+				<li>
+					<MiddleEllipsis
+						text="src/routes/settings/notifications/+page.svelte"
+						split={tail("/")}
+					/>
+				</li>
+				<li>
+					<MiddleEllipsis
+						text="quarterly-report-final-version-2.pdf"
+						split={fileName({ before: 2 })}
+					/>
+				</li>
+				<li>
+					<MiddleEllipsis
+						text="INV-2026-000417-EXAMPLE-CORP"
+						split={head("-")}
+					/>
+				</li>
+			</ul>
+		</Resizable>
 		<CodeBlock code={SPLIT_EXAMPLE} title="Split.svelte" />
 	</section>
 
@@ -475,7 +477,6 @@
 			</ul>
 		</Resizable>
 		<CodeBlock code={ATTACHMENT_EXAMPLE} title="FileList.svelte" />
-		<CodeBlock code={TOOLTIP_SOURCE} title="tooltip.ts" lang="ts" maxHeight="24rem" />
 	</section>
 
 	<section id="props" aria-labelledby="props-title">
@@ -709,15 +710,6 @@
 
 	section > :global(.resizable) + :global(.code-block),
 	:global(.code-block) + :global(.code-block) {
-		margin-top: 1.5rem;
-	}
-
-	/* Narrow enough that the split examples truncate on any screen. */
-	.files.narrow {
-		max-width: 17rem;
-	}
-
-	.files + :global(.code-block) {
 		margin-top: 1.5rem;
 	}
 

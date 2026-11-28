@@ -106,8 +106,6 @@ That makes the tooltip bring-your-own: while the text is truncated, the componen
 <MiddleEllipsis text={file} split={tail(8)} {@attach tooltip} />
 ```
 
-The [documentation](https://middle-ellipsis.finn-vgtl.dev/#attachments) has a complete `tooltip` attachment to start from.
-
 ## Development
 
 ```sh
