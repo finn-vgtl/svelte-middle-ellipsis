@@ -4,7 +4,7 @@
 	"description": "Middle ellipsis for Svelte 5: truncates text in the middle with CSS, keeping the end visible and the ellipsis right up against it.",
 	"license": "MIT",
 	"author": "Finn Voigtländer",
-	"homepage": "https://github.com/finn-vgtl/svelte-middle-ellipsis#readme",
+	"homepage": "https://middle-ellipsis.finn-vgtl.dev/",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/finn-vgtl/svelte-middle-ellipsis.git"

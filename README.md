@@ -8,6 +8,8 @@ quarterly-report-final-version-2.pdf  →  quarterly-repo…sion-2.pdf
 
 The layout is CSS: the start is a flex item with `text-overflow: ellipsis`, the end never shrinks. That approach follows the [`MiddleEllipsis` component in Proton's web clients](https://github.com/ProtonMail/WebClients/blob/main/packages/components/components/ellipsis/MiddleEllipsis.tsx). On its own it still leaves a gap: the ellipsis follows the last character that fits, and the rest of the start stays empty, up to almost a character wide. This component measures that leftover space and moves the end over by it with a transform, so the ellipsis sits right against the end at any width.
 
+**[Documentation and live demo →](https://middle-ellipsis.finn-vgtl.dev)**
+
 ## Installation
 
 ```sh
