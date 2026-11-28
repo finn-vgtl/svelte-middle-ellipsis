@@ -38,7 +38,7 @@ The component is an inline flex box with `max-width: 100%`. Constrain its contai
 - **Selection** — truncated or not, the text is selected as a whole: dragging over any of it selects all of it, and copying gives exactly the full text.
 - **Characters** — `endChars` counts grapheme clusters, so an emoji, a flag or a letter with an accent is never cut in half.
 - **Direction** — `dir="auto"` by default, so right-to-left text keeps its end on the left, and left-to-right text stays left-to-right on a right-to-left page. Only pass a `dir` that matches the text: forcing `dir="rtl"` on Latin text puts its end on the left.
-- **Long ends** — without a head, when the end and the ellipsis alone are wider than the space, the start disappears and the end is cut at its own end.
+- **Long ends** — without a head, when the end and the ellipsis alone are wider than the space, the start disappears and the end loses its beginning, so the ellipsis stays in front of it: `…ge.svelte`.
 - **SSR** — the server sends the full text, truncated at its end by `text-overflow: ellipsis`. Cutting it in the middle and `truncated` wait for the browser to measure it.
 
 ## Props

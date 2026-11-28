@@ -155,11 +155,33 @@ describe("MiddleEllipsis", () => {
 			await vi.waitFor(() => expect(host.title).toBe(TEXT));
 		});
 
-		it("cuts the end at its own end once nothing else is left", async () => {
+		it("cuts the end at its beginning once nothing else is left", async () => {
 			const { host, drawn, character } = await mount({ text: TEXT });
+			// The ellipsis and three characters.
 			host.style.maxWidth = `${4.5 * character()}px`;
-			await vi.waitFor(() => expect(drawn()?.before).toBe("-2."));
-			expect(drawn()?.after).toBe("");
+			await vi.waitFor(() =>
+				expect(drawn()).toMatchObject({ before: "", after: "pdf" }),
+			);
+		});
+
+		it("keeps the ellipsis in front of the end as it narrows", async () => {
+			const { host, drawn, character } = await mount({
+				text: PATH,
+				split: (text) => text.lastIndexOf("/"),
+			});
+			const width = character();
+			for (let characters = 30; characters >= 2; characters--) {
+				host.style.maxWidth = `${(characters + 0.5) * width}px`;
+				await vi.waitFor(() => {
+					const cut = drawn();
+					expect(cut).toBeDefined();
+					const { before, after } = cut as NonNullable<typeof cut>;
+					// Never after the end: whatever is left of the end follows the ellipsis.
+					expect(after.length).toBeGreaterThan(0);
+					expect("/+page.svelte".endsWith(after)).toBe(true);
+					expect(PATH.startsWith(before)).toBe(true);
+				});
+			}
 		});
 
 		it("shows the ellipsis alone when nothing else fits", async () => {

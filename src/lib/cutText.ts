@@ -66,7 +66,7 @@ function longestSuffix(
  * even the ellipsis fits, it is drawn alone and clipped.
  *
  * Without a head, the start is cut at its end, so the ellipsis sits right before the end. Once the
- * start is gone, the end is cut at its own end.
+ * start is gone, the end is cut at its beginning, so the ellipsis stays where it was.
  *
  * With a head, the head stays whole and everything after it is cut at its beginning, so the
  * ellipsis sits right after the head. Once the ellipsis is in the middle, both sides shrink and
@@ -89,10 +89,11 @@ function cutText(
 			fits({ before: prefix, after: end }),
 		);
 		if (before !== undefined) return { before, after: end };
-		const endBefore = longestPrefix(end, (prefix) =>
-			fits({ before: prefix, after: "" }),
+		// The ellipsis stays in front of the end, which loses its beginning instead.
+		const after = longestSuffix(end, (suffix) =>
+			fits({ before: "", after: suffix }),
 		);
-		return endBefore === undefined ? nothing : { before: endBefore, after: "" };
+		return after === undefined ? nothing : { before: "", after };
 	}
 
 	const trailing = start + end;
