@@ -23,12 +23,17 @@ export default defineConfig({
 	],
 	test: {
 		include: ["src/**/*.test.ts"],
-		// Truncation depends on real text layout, which simulated DOMs do not do.
+		// Truncation depends on real text layout, which simulated DOMs do not do. Engines place the
+		// ellipsis and shape text differently, so the tests run in all three.
 		browser: {
 			enabled: true,
 			headless: true,
 			provider: playwright(),
-			instances: [{ browser: "chromium" }],
+			instances: [
+				{ browser: "chromium" },
+				{ browser: "firefox" },
+				{ browser: "webkit" },
+			],
 		},
 		coverage: {
 			provider: "v8",

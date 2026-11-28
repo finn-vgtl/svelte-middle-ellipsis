@@ -51,7 +51,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # Truncation tests measure real text layout in a browser.
-      - run: pnpm exec playwright install --with-deps chromium
+      # Truncation tests measure real text layout in each browser engine.
+      - run: pnpm exec playwright install --with-deps chromium firefox webkit
 
       - run: pnpm test
