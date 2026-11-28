@@ -149,3 +149,48 @@ a {
 	white-space: nowrap;
 	border: 0;
 }
+
+/* The tooltip the attachments example shows instead of the native one. */
+.tooltip {
+	position: fixed;
+	z-index: 30;
+	max-width: min(32rem, calc(100vw - 1rem));
+	padding: 0.35rem 0.6rem;
+	border: 1px solid var(--border-strong);
+	border-radius: 6px;
+	background: var(--text);
+	color: var(--bg);
+	font-size: 0.85rem;
+	overflow-wrap: anywhere;
+	pointer-events: none;
+}
+
+/* Lists and single lines of the examples, in a resizable box or on their own. */
+.files {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	max-width: 24rem;
+}
+
+.files li {
+	padding: 0.6rem 1rem;
+	font-size: 0.95rem;
+}
+
+.files li + li {
+	border-top: 1px solid var(--border);
+}
+
+/* Inside a resizable box, which draws the border and sets the width. */
+.files.boxed {
+	border: 0;
+	max-width: none;
+}
+
+.demo-text {
+	padding: 0.6rem 1rem;
+	font-size: 0.95rem;
+}

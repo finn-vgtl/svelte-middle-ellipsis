@@ -8,19 +8,21 @@
 		tail,
 	} from "#lib";
 
+	import { resolve } from "$app/paths";
+
 	import CodeBlock from "../site/CodeBlock.svelte";
+	import HeroDemo from "../site/HeroDemo.svelte";
 	import InstallCommand from "../site/InstallCommand.svelte";
+	import Resizable from "../site/Resizable.svelte";
 	import { SITE_NAME } from "../site/site";
-	import {
-		QUICK_START,
-		SPLIT_EXAMPLE,
-		TRUNCATED_EXAMPLE,
-	} from "../site/snippets";
+	import { LIST_EXAMPLE, playgroundCode, QUICK_START } from "../site/snippets";
 
 	const description =
 		"Middle ellipsis for Svelte 5. Truncates text in the middle with plain CSS, keeps the end visible, and puts the ellipsis right up against it.";
 
 	const PATH = "src/routes/settings/notifications/+page.svelte";
+	const HASH =
+		"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
 
 	/**
 	 * The playground's `split` choices, each with a text that shows it off. Those that take a count
@@ -62,8 +64,7 @@
 		{
 			label: () => "ratio(1 / 3)",
 			split: () => ratio(1 / 3),
-			sample:
-				"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+			sample: HASH,
 		},
 	];
 
@@ -88,33 +89,6 @@
 		"Präsentation Quartalsbericht Q3 (überarbeitet).key",
 		"🎉 launch-party-photos 🇩🇪.zip",
 	];
-
-	const props = [
-		{
-			name: "text",
-			type: "string",
-			fallback: "—",
-			body: "The text to display, on a single line with whitespace preserved. Required.",
-		},
-		{
-			name: "split",
-			type: "(text) => number | { head, end, ratio }",
-			fallback: "tail(6)",
-			body: "Decides what stays visible: the end, a head at the beginning, or where the ellipsis settles. Use the head, tail, ratio and fileName helpers, or your own function returning UTF-16 offsets.",
-		},
-		{
-			name: "showTitle",
-			type: "boolean",
-			fallback: "true",
-			body: "Shows the full text in the native tooltip while truncated. A title you pass wins.",
-		},
-		{
-			name: "truncated",
-			type: "boolean",
-			fallback: "false",
-			body: "Bindable, read-only. Whether the text is currently truncated.",
-		},
-	];
 </script>
 
 <svelte:head>
@@ -122,18 +96,31 @@
 	<meta name="description" content={description} />
 </svelte:head>
 
-<main class="container">
-	<section class="hero">
-		<h1>Middle ellipsis for Svelte</h1>
-		<p class="lead">
-			Truncates long text in the middle and keeps the end in view, so file names keep their
-			extension and IDs keep their last digits. The ellipsis sits right against the end, at any
-			width.
-		</p>
-		<InstallCommand />
-	</section>
+<section class="hero">
+	<div class="container hero-grid">
+		<div class="hero-copy">
+			<p class="eyebrow">Svelte 5 component</p>
+			<h1>Cut in the middle. Keep the end.</h1>
+			<p class="lead">
+				<code>MiddleEllipsis</code> truncates long text in the middle, so file names keep their
+				extension and IDs keep their last digits. The ellipsis sits right against the end, at any
+				width.
+			</p>
+			<div class="actions">
+				<a class="button primary" href={resolve("/docs")}>Read the docs</a>
+				<a class="button" href="#playground">Try the playground</a>
+			</div>
+			<InstallCommand />
+		</div>
+		<div class="hero-demo">
+			<HeroDemo />
+		</div>
+	</div>
+</section>
 
-	<section class="playground" aria-labelledby="playground-title">
+<main class="container">
+
+	<section class="playground" id="playground" aria-labelledby="playground-title">
 		<h2 id="playground-title" class="visually-hidden">Playground</h2>
 		<div class="stage">
 			<div class="box" style:width="{width}px">
@@ -172,6 +159,10 @@
 			</label>
 			<p class="status" aria-live="polite">{truncated ? "Truncated" : "Fits"}</p>
 		</div>
+		<CodeBlock
+			code={playgroundCode(text, presets[preset].label(count), width)}
+			title="Playground.svelte"
+		/>
 	</section>
 
 	<section aria-labelledby="compare-title">
@@ -212,111 +203,45 @@
 		</div>
 	</section>
 
-	<section aria-labelledby="files-title">
-		<h2 id="files-title">In a list</h2>
-		<p>Resize the window: every name keeps its extension.</p>
-		<ul class="files">
-			{#each files as file (file)}
-				<li><MiddleEllipsis text={file} split={tail(8)} /></li>
-			{/each}
-		</ul>
-	</section>
-
-	<section id="usage" aria-labelledby="usage-title">
-		<h2 id="usage-title">Usage</h2>
-		<p>
-			The component is an inline flex box with <code>max-width: 100%</code>. Constrain its
-			container, or give it a <code>max-width</code> of its own, and it truncates when the text
-			runs out of room. Font, size and colour are inherited.
-		</p>
-		<CodeBlock code={QUICK_START} title="FileName.svelte" />
-		<p>
-			While the text is truncated, the full text is shown in the native tooltip. Turn that off and
-			read <code>truncated</code> to do something else:
-		</p>
-		<CodeBlock code={TRUNCATED_EXAMPLE} title="PathCell.svelte" />
-		<ul class="notes">
-			<li>
-				<strong>Accessibility</strong> — screen readers read the full text once, as one word. The
-				drawn text is hidden from them.
-			</li>
-			<li>
-				<strong>Selection</strong> — the text is selected as a whole: dragging over any of it
-				selects all of it, and copying gives exactly the full text.
-			</li>
-			<li>
-				<strong>Characters</strong> — <code>head</code> and <code>tail</code> count grapheme
-				clusters, so an emoji, a flag or a letter with an accent is never cut in half.
-			</li>
-			<li>
-				<strong>Direction</strong> — <code>dir="auto"</code> by default, so right-to-left text keeps
-				its end on the left. Only pass a <code>dir</code> that matches the text: forcing
-				<code>dir="rtl"</code> on Latin text puts its end on the left.
-			</li>
-			<li>
-				<strong>SSR</strong> — the server sends the full text, truncated at its end. Cutting it in
-				the middle and <code>truncated</code> wait for the browser to measure it.
-			</li>
-		</ul>
-	</section>
-
-	<section aria-labelledby="split-title">
-		<h2 id="split-title">Choosing what stays visible</h2>
-		<p>
-			Pass <code>split</code> to pick what stays visible. <code>tail</code> keeps the end: a
-			number of characters, or everything from the last delimiter on. The middle goes first and
-			the end last. <code>head</code> keeps the beginning instead: everything after it goes first, then
-			the head is cut at its end.
-			<code>ratio</code> keeps the ellipsis at a fraction of the width.
-		</p>
-		<ul class="files narrow">
-			<li>
-				<MiddleEllipsis
-					text="src/routes/settings/notifications/+page.svelte"
-					split={tail("/")}
-				/>
-			</li>
-			<li>
-				<MiddleEllipsis
-					text="quarterly-report-final-version-2.pdf"
-					split={fileName({ before: 2 })}
-				/>
-			</li>
-			<li>
-				<MiddleEllipsis
-					text="INV-2026-000417-EXAMPLE-CORP"
-					split={head("-")}
-				/>
-			</li>
-		</ul>
-		<CodeBlock code={SPLIT_EXAMPLE} title="Split.svelte" />
-	</section>
-
-	<section id="props" aria-labelledby="props-title">
-		<h2 id="props-title">Props</h2>
-		<div class="table-wrap">
-			<table>
-				<thead>
-					<tr><th>Prop</th><th>Type</th><th>Default</th><th>Description</th></tr>
-				</thead>
-				<tbody>
-					{#each props as prop (prop.name)}
-						<tr>
-							<td class="name"><code>{prop.name}</code></td>
-							<td class="type"><code>{prop.type}</code></td>
-							<td class="fallback" class:none={prop.fallback === "—"}><code>{prop.fallback}</code></td>
-							<td class="body">{prop.body}</td>
-						</tr>
+	<section class="pair" aria-labelledby="files-title">
+		<div>
+			<h2 id="files-title">In a list</h2>
+			<p>Drag the handle: every name keeps its extension.</p>
+			<Resizable width={384} label="Resize the list">
+				<ul class="files boxed">
+					{#each files as file (file)}
+						<li><MiddleEllipsis text={file} split={tail(8)} /></li>
 					{/each}
-				</tbody>
-			</table>
+				</ul>
+			</Resizable>
 		</div>
-		<p>
-			All other attributes (<code>class</code>, <code>style</code>, <code>id</code>,
-			<code>data-*</code>, event handlers) are forwarded to the host <code>&lt;span&gt;</code>.
-		</p>
+		<CodeBlock code={LIST_EXAMPLE} title="FileList.svelte" />
+	</section>
+
+	<section class="pair" aria-labelledby="usage-title">
+		<div>
+			<h2 id="usage-title">Usage</h2>
+			<p>
+				Import <code>MiddleEllipsis</code>, give its container a width, and pick what stays
+				visible with <code>split</code>. Font, size and colour are inherited.
+			</p>
+			<Resizable width={192} label="Resize the usage example">
+				<div class="demo-text">
+					<MiddleEllipsis text="quarterly-report-final-version-2.pdf" split={tail(8)} />
+				</div>
+			</Resizable>
+		</div>
+		<CodeBlock code={QUICK_START} title="FileName.svelte" />
 	</section>
 </main>
+
+<section class="cta" aria-labelledby="cta-title">
+	<div class="container">
+		<h2 id="cta-title">Ready to keep the end in view?</h2>
+		<p>Every prop, split helper and option is covered in the docs.</p>
+		<a class="button primary" href={resolve("/docs")}>Read the docs</a>
+	</div>
+</section>
 
 <style>
 	main {
@@ -324,14 +249,75 @@
 		display: flex;
 		flex-direction: column;
 		gap: 3.5rem;
-		max-width: 52rem;
+	}
+
+	.hero {
+		padding: 3rem 0;
+		border-bottom: 1px solid var(--border);
+	}
+
+	.hero-grid {
+		display: grid;
+		gap: 2.5rem;
+		align-items: center;
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	@media (min-width: 900px) {
+		.hero {
+			padding: 5rem 0 4rem;
+		}
+
+		.hero-grid {
+			grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+			gap: 3rem;
+		}
+	}
+
+	.eyebrow {
+		margin: 0 0 0.75rem;
+		font-size: 0.8rem;
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--accent-text);
 	}
 
 	h1 {
-		margin: 0 0 1rem;
-		font-size: clamp(2rem, 6vw, 3rem);
-		line-height: 1.1;
+		margin: 0;
+		font-size: clamp(2.25rem, 6vw, 3.75rem);
+		line-height: 1.05;
 		letter-spacing: -0.03em;
+	}
+
+	.lead {
+		margin: 1.25rem 0 1.75rem;
+		font-size: 1.125rem;
+		color: var(--text-muted);
+		max-width: 34rem;
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		margin-bottom: 1.75rem;
+	}
+
+	.hero-demo {
+		display: flex;
+		align-items: center;
+		min-height: 16rem;
+		padding: 2rem 1.5rem;
+		border: 1px solid var(--border);
+		border-radius: 16px;
+		background:
+			radial-gradient(
+				circle at 50% 0%,
+				color-mix(in srgb, var(--accent) 12%, transparent),
+				transparent 70%
+			),
+			var(--surface-muted);
 	}
 
 	h2 {
@@ -340,13 +326,43 @@
 		letter-spacing: -0.01em;
 	}
 
-	section > p {
+	/* Prose keeps a readable line length on the wide page. */
+	section > p,
+	.pair p {
+		color: var(--text-muted);
+		max-width: 46rem;
+	}
+
+	.cta {
+		padding: 4rem 0;
+		border-top: 1px solid var(--border);
+		text-align: center;
+	}
+
+	.cta h2 {
+		font-size: 1.75rem;
+		line-height: 1.2;
+		letter-spacing: -0.02em;
+	}
+
+	.cta p {
+		margin: 0 0 1.5rem;
 		color: var(--text-muted);
 	}
 
-	.lead {
-		font-size: 1.1rem;
-		margin: 0 0 1.5rem;
+	/* A demo with its text, and its code beside it on wide screens. */
+	.pair {
+		display: grid;
+		gap: 1.5rem;
+		grid-template-columns: minmax(0, 1fr);
+		align-items: start;
+	}
+
+	@media (min-width: 900px) {
+		.pair {
+			grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+			gap: 3rem;
+		}
 	}
 
 	.playground {
@@ -432,6 +448,13 @@
 		color: var(--text);
 	}
 
+	/* Part of the playground's box, under the controls. */
+	.playground > :global(.code-block) {
+		border: 0;
+		border-top: 1px solid var(--border);
+		border-radius: 0;
+	}
+
 	.compare {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
@@ -477,135 +500,9 @@
 		flex-shrink: 0;
 	}
 
-	.files {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		max-width: 24rem;
-	}
-
-	.files li {
-		padding: 0.6rem 1rem;
-		font-size: 0.95rem;
-	}
-
-	.files li + li {
-		border-top: 1px solid var(--border);
-	}
-
-	/* Narrow enough that the split examples truncate on any screen. */
-	.files.narrow {
-		max-width: 17rem;
-	}
-
-	.files + :global(.code-block) {
+	section > :global(.resizable) + :global(.code-block),
+	:global(.code-block) + :global(.code-block) {
 		margin-top: 1.5rem;
 	}
 
-	.notes {
-		padding-left: 1.25rem;
-		color: var(--text-muted);
-	}
-
-	.notes li + li {
-		margin-top: 0.5rem;
-	}
-
-	.notes strong {
-		color: var(--text);
-	}
-
-	:global(.code-block) + p {
-		margin-top: 1.5rem;
-	}
-
-	.table-wrap {
-		overflow-x: auto;
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-	}
-
-	table {
-		width: 100%;
-		border-collapse: collapse;
-		font-size: 0.9rem;
-	}
-
-	th,
-	td {
-		text-align: left;
-		padding: 0.6rem 0.9rem;
-		vertical-align: top;
-	}
-
-	th {
-		font-weight: 600;
-		background: var(--surface-muted);
-	}
-
-	tbody tr {
-		border-top: 1px solid var(--border);
-	}
-
-	/* Names and defaults stay on one line; types only break at spaces. */
-	td code {
-		overflow-wrap: normal;
-	}
-
-	.name,
-	.fallback {
-		white-space: nowrap;
-	}
-
-	.type {
-		min-width: 9rem;
-	}
-
-	/* On phones, each prop becomes a card: name, type and default on one line, then the text. */
-	@media (max-width: 40rem) {
-		thead {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
-		}
-
-		tbody tr {
-			display: flex;
-			flex-wrap: wrap;
-			align-items: baseline;
-			gap: 0.35rem 0.6rem;
-			padding: 0.75rem 0.9rem;
-		}
-
-		tbody tr:first-child {
-			border-top: 0;
-		}
-
-		td {
-			padding: 0;
-		}
-
-		.type {
-			min-width: 0;
-		}
-
-		.fallback::before {
-			content: "default ";
-			color: var(--text-muted);
-			font-size: 0.8rem;
-		}
-
-		.fallback.none {
-			display: none;
-		}
-
-		.body {
-			flex-basis: 100%;
-			color: var(--text-muted);
-		}
-	}
 </style>

@@ -1,3 +1,4 @@
+import { createAttachmentKey } from "svelte/attachments";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 
@@ -276,6 +277,27 @@ describe("MiddleEllipsis", () => {
 		it("prefers a title that is passed in", async () => {
 			const { host } = await mount({ text: TEXT, title: "Report" });
 			expect(host.title).toBe("Report");
+		});
+	});
+
+	describe("attachments", () => {
+		it("runs them on the host, where they see the title", async () => {
+			const titles: (string | null)[] = [];
+			let attachedTo: Element | undefined;
+			const { host } = await mount({
+				text: TEXT,
+				style: "font: 16px monospace; max-width: 150px",
+				[createAttachmentKey()]: (element: HTMLElement) => {
+					attachedTo = element;
+					const observer = new MutationObserver(() =>
+						titles.push(element.getAttribute("title")),
+					);
+					observer.observe(element, { attributeFilter: ["title"] });
+					return () => observer.disconnect();
+				},
+			});
+			expect(attachedTo).toBe(host);
+			await vi.waitFor(() => expect(titles).toContain(TEXT));
 		});
 	});
 
