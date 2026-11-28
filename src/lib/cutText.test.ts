@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { type CutText, cutText } from "./cutText";
-import { head, ratio, type SplitText, splitText, tail } from "./split";
+import {
+	fileName,
+	head,
+	ratio,
+	type SplitText,
+	splitText,
+	tail,
+} from "./split";
 
 const TEXT = "quarterly-report-final-version-2.pdf";
 const PATH = "src/routes/settings/notifications/+page.svelte";
@@ -73,6 +80,18 @@ describe("cutText", () => {
 	it("cuts the end at its beginning once nothing else is left", () => {
 		// The ellipsis and three characters.
 		expect(cut(TEXT, tail(6), 4.5)).toEqual({ before: "", after: "pdf" });
+	});
+
+	it("keeps the end of text no longer than the end, cut at its beginning", () => {
+		// The ellipsis and six characters.
+		expect(cut("notes.md", tail(8), 7.5)).toEqual({
+			before: "",
+			after: "tes.md",
+		});
+		expect(cut("notes.md", fileName(), 7.5)).toEqual({
+			before: "not",
+			after: ".md",
+		});
 	});
 
 	it("shows the ellipsis alone when nothing else fits", () => {
