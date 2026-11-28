@@ -12,9 +12,10 @@ interface SplitIndices {
 	 */
 	end?: number;
 	/**
-	 * Where the head ends. Everything before it stays visible while there is room for it. When
-	 * there isn't, the head is truncated before the end is. A missing or invalid value means no
-	 * head.
+	 * Where the head ends. With a head, the head stays and everything after it is cut at its
+	 * beginning, until the ellipsis is in the middle of the text. From then on both sides shrink
+	 * and the ellipsis stays in the middle. The end is not kept then. A missing or invalid value
+	 * means no head.
 	 */
 	head?: number;
 }

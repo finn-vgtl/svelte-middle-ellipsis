@@ -43,16 +43,14 @@ const SPLIT_EXAMPLE = `<script lang="ts">
 <!-- The extension and two characters before it -->
 <MiddleEllipsis text={file} split={fileName({ before: 2 })} />
 
-<!-- The file name of a path, and its first four characters -->
-<MiddleEllipsis text={path} split={afterLast("/", { head: 4 })} />
+<!-- The file name of a path -->
+<MiddleEllipsis text={path} split={afterLast("/")} />
 
-<!-- Your own rule: the prefix up to the first "-" and the last 4 -->
+<!-- Your own rule: the prefix up to the first "-", then the ellipsis
+     right after it, until it is in the middle -->
 <MiddleEllipsis
 	text={id}
-	split={(text) => ({
-		head: text.indexOf("-") + 1,
-		end: text.length - 4,
-	})}
+	split={(text) => ({ head: text.indexOf("-") + 1 })}
 />`;
 
 export type { PackageManager };

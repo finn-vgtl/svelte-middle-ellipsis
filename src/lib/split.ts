@@ -101,7 +101,11 @@ function splitText(
 interface SplitOptions {
 	/** Characters before the delimiter or extension that stay visible too. @default 0 */
 	before?: number;
-	/** Characters at the beginning that always stay visible. @default 0 */
+	/**
+	 * Characters at the beginning that stay visible while the ellipsis is left of the middle. With a
+	 * head, the end isn't kept, so the delimiter or extension and `before` have no effect.
+	 * @default 0
+	 */
 	head?: number;
 }
 

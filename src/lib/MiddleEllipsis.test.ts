@@ -243,22 +243,58 @@ describe("MiddleEllipsis", () => {
 	describe("head", () => {
 		const split = () => ({ head: 9, end: TEXT.length - 6 });
 
-		it("keeps the head whole while the start shrinks", async () => {
-			const { host, drawn } = await mount({ text: TEXT, split });
-			host.style.maxWidth = "200px";
-			const { before, after } = await cutOf(drawn);
-			expect(before.startsWith("quarterly")).toBe(true);
-			expect(before.length).toBeGreaterThan(9);
-			expect(after).toBe("-2.pdf");
+		it("keeps the head and cuts what follows it at its beginning", async () => {
+			const { host, drawn, character } = await mount({ text: TEXT, split });
+			// The head, the ellipsis and the last ten characters.
+			host.style.maxWidth = `${20.5 * character()}px`;
+			await vi.waitFor(() =>
+				expect(drawn()).toMatchObject({
+					before: "quarterly",
+					after: "version-2.pdf".slice(-10),
+				}),
+			);
 		});
 
-		it("truncates the head once the start is gone, before the end", async () => {
+		it("keeps the ellipsis in the middle once it gets there, cutting into the end", async () => {
 			const { host, drawn, character } = await mount({ text: TEXT, split });
-			// Five characters of the head, the ellipsis and the end.
+			// Half of the space beside the ellipsis holds five characters, the other half six. The
+			// head is wider than half, so both sides shrink, and the end the split set is cut too.
 			host.style.maxWidth = `${12.5 * character()}px`;
 			await vi.waitFor(() =>
-				expect(drawn()).toMatchObject({ before: "quart", after: "-2.pdf" }),
+				expect(drawn()).toMatchObject({ before: "quarte", after: "2.pdf" }),
 			);
+		});
+
+		it("stays balanced at every width once centred", async () => {
+			const { host, drawn, unmount } = await mount({
+				text: PATH,
+				split: () => ({ head: 4 }),
+				style: "font: 17.6px sans-serif",
+			});
+			const full = rect(host).width;
+			let centred = 0;
+			for (let width = 30; width < full - 1; width += 2.3) {
+				host.style.maxWidth = `${width}px`;
+				await vi.waitFor(() => {
+					const cut = drawn();
+					expect(cut).toBeDefined();
+					const { before, pieces } = cut as NonNullable<typeof cut>;
+					if (before === "src/") {
+						// Before the middle: everything after the head is wider than the head.
+						expect(rect(pieces.after).width).toBeGreaterThanOrEqual(
+							rect(pieces.before).width - 0.5,
+						);
+					} else {
+						centred++;
+						const difference =
+							rect(pieces.before).width - rect(pieces.after).width;
+						// Within a character either way.
+						expect(Math.abs(difference)).toBeLessThan(17.6);
+					}
+				});
+			}
+			expect(centred).toBeGreaterThan(0);
+			unmount();
 		});
 	});
 

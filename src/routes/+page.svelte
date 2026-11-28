@@ -30,8 +30,13 @@
 			sample: "quarterly-report-final-version-2.pdf",
 		},
 		{
-			label: 'afterLast("/", { head: 4 })',
-			split: afterLast("/", { head: 4 }),
+			label: 'afterLast("/")',
+			split: afterLast("/"),
+			sample: "src/routes/settings/notifications/+page.svelte",
+		},
+		{
+			label: "() => ({ head: 4 })",
+			split: () => ({ head: 4 }),
 			sample: "src/routes/settings/notifications/+page.svelte",
 		},
 	];
@@ -75,7 +80,7 @@
 			name: "split",
 			type: "(text) => number | { head, end }",
 			fallback: "—",
-			body: "Picks the end, and optionally a head that stays visible at the beginning, from the text. Returns UTF-16 offsets. Takes precedence over endChars, which applies when it returns no valid end.",
+			body: "Picks the end, or a head that stays at the beginning, from the text. Returns UTF-16 offsets. Takes precedence over endChars, which applies when it returns no valid end.",
 		},
 		{
 			name: "showTitle",
@@ -233,14 +238,15 @@
 		<h2 id="split-title">Choosing what stays visible</h2>
 		<p>
 			Pass <code>split</code> to pick the end from the text itself, such as everything after the
-			last <code>/</code>, and optionally a head that stays visible at the beginning. When space
-			runs out, the middle goes first, then the head, and the end last.
+			last <code>/</code>, or a head that stays at the beginning. Without a head, the middle goes
+			first and the end last. With a head, everything after it is cut at its beginning until the
+			ellipsis is in the middle, and from then on it stays there.
 		</p>
 		<ul class="files narrow">
 			<li>
 				<MiddleEllipsis
 					text="src/routes/settings/notifications/+page.svelte"
-					split={afterLast("/", { head: 4 })}
+					split={afterLast("/")}
 				/>
 			</li>
 			<li>
@@ -252,7 +258,7 @@
 			<li>
 				<MiddleEllipsis
 					text="INV-2026-000417-EXAMPLE-CORP"
-					split={(text) => ({ head: text.indexOf("-") + 1, end: text.length - 4 })}
+					split={(text) => ({ head: text.indexOf("-") + 1 })}
 				/>
 			</li>
 		</ul>
