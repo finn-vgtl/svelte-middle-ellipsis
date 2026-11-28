@@ -1,5 +1,27 @@
 import type { HTMLAttributes } from "svelte/elements";
 
+/**
+ * Where to split the text, as UTF-16 offsets into it, like the ones `indexOf` returns. An offset
+ * inside a character, such as the middle of an emoji, moves to the beginning of that character.
+ */
+interface SplitIndices {
+	/**
+	 * Where the end begins. Everything from here on stays visible. A missing, negative or
+	 * non-finite value falls back to `endChars`, so returning `text.lastIndexOf("/")` works for
+	 * text without a `/`. Pass `text.length` for no end.
+	 */
+	end?: number;
+	/**
+	 * Where the head ends. Everything before it stays visible while there is room for it. When
+	 * there isn't, the head is truncated before the end is. A missing or invalid value means no
+	 * head.
+	 */
+	head?: number;
+}
+
+/** Decides where to split `text`. A number is the offset where the end begins. */
+type SplitFunction = (text: string) => number | SplitIndices;
+
 interface MiddleEllipsisProps
 	extends Omit<HTMLAttributes<HTMLSpanElement>, "children"> {
 	/** The text to display. Rendered on a single line, with whitespace preserved. */
@@ -13,6 +35,13 @@ interface MiddleEllipsisProps
 	 * @default 6
 	 */
 	endChars?: number;
+	/**
+	 * Decides which part stays visible at the end, and optionally at the beginning, from the
+	 * text itself. Returns the offset where the end begins, or `{ head, end }`. Takes precedence
+	 * over `endChars`, which still applies when the function returns no valid end. See the
+	 * `afterLast` and `fileName` helpers.
+	 */
+	split?: SplitFunction;
 	/**
 	 * Shows the full text in the browser's native tooltip while the text is truncated. A `title`
 	 * attribute you pass takes precedence and is shown at all times.
@@ -30,4 +59,4 @@ interface MiddleEllipsisProps
 	truncated?: boolean;
 }
 
-export type { MiddleEllipsisProps };
+export type { MiddleEllipsisProps, SplitFunction, SplitIndices };
