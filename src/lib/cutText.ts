@@ -120,7 +120,8 @@ function cutText(
 			true,
 		) ?? "";
 	const before =
-		longestPrefix(head, (prefix) => fits({ before: prefix, after })) ?? "";
+		longestPrefix(head, (prefix) => fits({ before: prefix, after }), true) ??
+		"";
 	return { before, after };
 }
 

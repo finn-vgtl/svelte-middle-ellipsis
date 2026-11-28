@@ -129,12 +129,15 @@ describe("MiddleEllipsis", () => {
 					await vi.waitFor(() => {
 						const cut = drawn();
 						expect(cut).toBeDefined();
-						const { line } = cut as NonNullable<typeof cut>;
-						expect(rect(line).width).toBeLessThanOrEqual(
+						const { before, after, line } = cut as NonNullable<typeof cut>;
+						const context = `${text} at ${width.toFixed(1)}px: "${before}…${after}"`;
+						expect(rect(line).width, context).toBeLessThanOrEqual(
 							rect(slot).width + 0.01,
 						);
 						// Never more than a character short.
-						expect(rect(slot).width - rect(line).width).toBeLessThan(17.6);
+						expect(rect(slot).width - rect(line).width, context).toBeLessThan(
+							17.6,
+						);
 					});
 				}
 				unmount();
@@ -238,7 +241,8 @@ describe("MiddleEllipsis", () => {
 				split: (text) => text.lastIndexOf("/"),
 				style: "font: 16px sans-serif",
 			});
-			host.style.maxWidth = "150px";
+			// A few characters short, so the cut falls in the right-to-left run in any font.
+			host.style.maxWidth = `${rect(host).width - 30}px`;
 			const { before, pieces } = await cutOf(drawn);
 			expect(before).toMatch(/^docs\/[֐-׿]/);
 			expect(rect(pieces.ellipsis).left).toBeGreaterThanOrEqual(
@@ -284,6 +288,23 @@ describe("MiddleEllipsis", () => {
 			host.style.maxWidth = `${12.5 * character()}px`;
 			await vi.waitFor(() =>
 				expect(drawn()).toMatchObject({ before: "quarte", after: "2.pdf" }),
+			);
+		});
+
+		it("keeps the whole head once centred when it fits", async () => {
+			const { host, drawn, character } = await mount({
+				text: PATH,
+				split: () => ({ head: 4 }),
+			});
+			const ellipsis = document.createElement("span");
+			ellipsis.textContent = "…";
+			host.append(ellipsis);
+			const ellipsisWidth = rect(ellipsis).width;
+			ellipsis.remove();
+			// Half of the space beside the ellipsis holds three characters, and the rest the head.
+			host.style.maxWidth = `${ellipsisWidth + 7.5 * character()}px`;
+			await vi.waitFor(() =>
+				expect(drawn()).toMatchObject({ before: "src/", after: "lte" }),
 			);
 		});
 
