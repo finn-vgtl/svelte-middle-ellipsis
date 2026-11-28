@@ -5,37 +5,40 @@ import MiddleEllipsis from "./MiddleEllipsis.svelte";
 import type { MiddleEllipsisProps } from "./types";
 
 const TEXT = "quarterly-report-final-version-2.pdf";
+const PATH = "src/routes/settings/notifications/+page.svelte";
+
+const rect = (element: Element) => element.getBoundingClientRect();
 
 const mount = async (props: MiddleEllipsisProps) => {
 	const screen = await render(MiddleEllipsis, {
 		props: { style: "font: 16px monospace", ...props },
 	});
 	const host = screen.container.firstElementChild as HTMLElement;
-	const part = (name: "text" | "head" | "start" | "end") =>
-		host.querySelector(`.${name}`) as HTMLElement | null;
-	return { ...screen, host, part };
+	const text = host.querySelector(".text") as HTMLElement;
+	const slot = host.querySelector(".slot") as HTMLElement;
+	/** The drawn text in parts, or `undefined` while the full text shows. */
+	const drawn = () => {
+		const pieces = host.querySelectorAll<HTMLElement>(".drawn .piece");
+		if (pieces.length === 0) return undefined;
+		const [before, ellipsis, after] = [...pieces];
+		return {
+			before: before.dataset.text ?? "",
+			after: after.dataset.text ?? "",
+			pieces: { before, ellipsis, after },
+			line: host.querySelector(".line") as HTMLElement,
+		};
+	};
+	/** The width of one character, in the monospace font the tests use by default. */
+	const character = () => rect(text).width / [...text.textContent].length;
+	return { ...screen, host, text, slot, drawn, character };
 };
 
-const rect = (element: Element) => element.getBoundingClientRect();
-
-/**
- * Narrows the host so the start holds the ellipsis, six whole characters and about half of the
- * next, and returns the width that `text-overflow` leaves empty after the ellipsis. Measured, not
- * hardcoded, since the monospace font and its character width differ between systems. WebKit
- * rounds glyph advances, so results are only compared to half a pixel.
- */
-const narrowToHalfACharacter = async (
-	host: HTMLElement,
-	start: HTMLElement,
-	end: HTMLElement,
+/** Waits until the text is drawn cut, and returns how. */
+const cutOf = async (
+	drawn: () => ReturnType<Awaited<ReturnType<typeof mount>>["drawn"]>,
 ) => {
-	// Monospace makes every character, the ellipsis included, the same width.
-	const character = rect(end).width / 6;
-	host.style.maxWidth = `${rect(end).width + 7.5 * character}px`;
-	await vi.waitFor(() => expect(host.title).toBe(TEXT));
-
-	const available = rect(start).width - character;
-	return available - Math.floor(available / character + 1e-6) * character;
+	await vi.waitFor(() => expect(drawn()).toBeDefined());
+	return drawn() as NonNullable<ReturnType<typeof drawn>>;
 };
 
 /** Collects the errors a ResizeObserver reports when its callback changes the layout it observes. */
@@ -54,101 +57,186 @@ const resizeObserverLoops = () => {
 
 describe("MiddleEllipsis", () => {
 	describe("layout", () => {
-		it("doesn't truncate text that fits", async () => {
-			const { host, part } = await mount({ text: TEXT });
-			const start = part("start") as HTMLElement;
-			expect(start.scrollWidth).toBeLessThanOrEqual(start.clientWidth);
+		it("shows the full text when it fits", async () => {
+			const { host, text, drawn } = await mount({ text: TEXT });
+			expect(drawn()).toBeUndefined();
+			expect(text.textContent).toBe(TEXT);
+			expect(getComputedStyle(text).color).not.toBe("rgba(0, 0, 0, 0)");
 			expect(host.hasAttribute("title")).toBe(false);
 		});
 
-		it("shrinks the start and keeps the end whole when space runs out", async () => {
-			const { host, part } = await mount({
-				text: TEXT,
-				style: "font: 16px monospace; max-width: 150px",
-			});
-			const start = part("start") as HTMLElement;
-			const end = part("end") as HTMLElement;
-
-			expect(rect(host).width).toBeCloseTo(150, 0);
-			expect(start.scrollWidth).toBeGreaterThan(start.clientWidth);
-			expect(end.scrollWidth).toBeLessThanOrEqual(end.clientWidth);
-			expect(end.textContent).toBe("-2.pdf");
-			// The end never shrinks below its text and stays inside the host.
-			expect(rect(end).right).toBeLessThanOrEqual(rect(host).right + 0.5);
+		it("cuts the middle and keeps the end", async () => {
+			const { host, drawn } = await mount({ text: TEXT });
+			host.style.maxWidth = "150px";
+			const { before, after } = await cutOf(drawn);
+			expect(after).toBe("-2.pdf");
+			expect(before.length).toBeGreaterThan(0);
+			expect(TEXT.startsWith(before)).toBe(true);
 		});
 
-		it("moves the end up to the ellipsis", async () => {
-			const { host, part } = await mount({ text: TEXT });
-			const start = part("start") as HTMLElement;
-			const end = part("end") as HTMLElement;
-			const gap = await narrowToHalfACharacter(host, start, end);
+		it("fills the space with as many characters as fit", async () => {
+			const { host, slot, drawn, character } = await mount({ text: TEXT });
+			const width = character();
+			host.style.maxWidth = `${15.5 * width}px`;
+			const { before, line } = await cutOf(drawn);
+			// Eight characters, the ellipsis and the six of the end make fifteen.
+			expect([...before].length).toBe(8);
+			expect(rect(line).width).toBeLessThanOrEqual(rect(slot).width + 0.01);
+		});
 
+		it("draws the ellipsis between the parts, in one line", async () => {
+			const { host, drawn } = await mount({ text: TEXT });
+			host.style.maxWidth = "150px";
+			const { pieces } = await cutOf(drawn);
+			expect(rect(pieces.ellipsis).left).toBeCloseTo(
+				rect(pieces.before).right,
+				1,
+			);
+			expect(rect(pieces.after).left).toBeCloseTo(
+				rect(pieces.ellipsis).right,
+				1,
+			);
+			expect(rect(pieces.after).top).toBe(rect(pieces.before).top);
+		});
+
+		it("draws over the full text, on the same line", async () => {
+			const { host, text, drawn } = await mount({ text: TEXT });
+			host.style.maxWidth = "150px";
+			await cutOf(drawn);
+			expect(getComputedStyle(text).color).toBe("rgba(0, 0, 0, 0)");
+			const box = rect(host.querySelector(".drawn") as HTMLElement);
+			expect(box.toJSON()).toEqual(rect(text).toJSON());
+		});
+
+		it("keeps the drawn text inside the space at every width", async () => {
+			// Left-to-right, with a right-to-left run where the text is cut.
+			const mixed = "docs/דוחות-רבעוניים-סופיים/report.pdf";
+			const afterSlash = (text: string) => text.lastIndexOf("/");
+			for (const [text, split] of [
+				[PATH, afterSlash],
+				[PATH, (text: string) => ({ head: 4, end: afterSlash(text) })],
+				[mixed, afterSlash],
+				["مستند-التقرير-الفصلي-النهائي.docx", undefined],
+			] as const) {
+				const { host, slot, drawn, unmount } = await mount({
+					text,
+					split,
+					style: "font: 17.6px sans-serif",
+				});
+				const full = rect(host).width;
+				for (let width = 20; width < full - 1; width += 3.3) {
+					host.style.maxWidth = `${width}px`;
+					await vi.waitFor(() => {
+						const cut = drawn();
+						expect(cut).toBeDefined();
+						const { line } = cut as NonNullable<typeof cut>;
+						expect(rect(line).width).toBeLessThanOrEqual(
+							rect(slot).width + 0.01,
+						);
+						// Never more than a character short.
+						expect(rect(slot).width - rect(line).width).toBeLessThan(17.6);
+					});
+				}
+				unmount();
+			}
+		});
+
+		it("notices an overflow of less than a pixel", async () => {
+			const { host } = await mount({ text: TEXT });
+			// A size where the text and a narrower box round to the same whole pixel, which is all
+			// that scrollWidth and clientWidth tell apart.
+			let full = 0;
+			for (let size = 16; size < 17; size += 0.05) {
+				host.style.font = `${size}px sans-serif`;
+				full = rect(host).width;
+				if (full - (Math.round(full) - 0.5) > 0.2) break;
+			}
+			host.style.maxWidth = `${Math.round(full) - 0.45}px`;
+			await vi.waitFor(() => expect(host.title).toBe(TEXT));
+		});
+
+		it("cuts the end at its own end once nothing else is left", async () => {
+			const { host, drawn, character } = await mount({ text: TEXT });
+			host.style.maxWidth = `${4.5 * character()}px`;
+			await vi.waitFor(() => expect(drawn()?.before).toBe("-2."));
+			expect(drawn()?.after).toBe("");
+		});
+
+		it("shows the ellipsis alone when nothing else fits", async () => {
+			const { host, drawn, character } = await mount({ text: TEXT });
+			host.style.maxWidth = `${1.5 * character()}px`;
 			await vi.waitFor(() =>
-				expect(rect(end).left).toBeCloseTo(rect(start).right - gap, 0),
+				expect(drawn()).toMatchObject({ before: "", after: "" }),
 			);
 		});
 
-		it("moves the end the other way in right-to-left text", async () => {
-			const { part } = await mount({
+		it("truncates at the end when there is nothing to keep", async () => {
+			const { host, drawn } = await mount({ text: TEXT, endChars: 0 });
+			host.style.maxWidth = "100px";
+			const { before, after } = await cutOf(drawn);
+			expect(after).toBe("");
+			expect(TEXT.startsWith(before)).toBe(true);
+		});
+
+		it("keeps spaces, except before the ellipsis", async () => {
+			const text = "one  two  three  four.pdf";
+			const { host, drawn, character } = await mount({ text, endChars: 4 });
+			// "one  two  " and the ellipsis and ".pdf" would fit; the spaces before the ellipsis go.
+			host.style.maxWidth = `${15.5 * character()}px`;
+			await vi.waitFor(() => expect(drawn()?.before).toBe("one  two"));
+		});
+
+		it("never gets wider than the space", async () => {
+			const { host, slot } = await mount({ text: TEXT });
+			host.style.maxWidth = "80px";
+			expect(rect(host).width).toBeCloseTo(80, 0);
+			expect(rect(slot).right).toBeLessThanOrEqual(rect(host).right + 0.01);
+		});
+	});
+
+	describe("direction", () => {
+		it("keeps the end on the left in right-to-left text", async () => {
+			const { host, drawn } = await mount({
 				text: "דוח-רבעוני-סופי-גרסה-2.pdf",
 				style: "font: 16px sans-serif; max-width: 101px",
 			});
-			const end = part("end") as HTMLElement;
-			await vi.waitFor(() => {
-				const shift = Number.parseFloat(end.style.translate);
-				// Right, by less than one character.
-				expect(shift).toBeGreaterThan(0);
-				expect(shift).toBeLessThan(16);
+			expect(host.dir).toBe("auto");
+			const { pieces } = await cutOf(drawn);
+			expect(rect(pieces.ellipsis).right).toBeLessThanOrEqual(
+				rect(pieces.before).left + 0.5,
+			);
+			expect(rect(pieces.after).right).toBeLessThanOrEqual(
+				rect(pieces.ellipsis).left + 0.5,
+			);
+		});
+
+		it("keeps the ellipsis between the parts in mixed text", async () => {
+			const { host, drawn } = await mount({
+				text: "docs/דוחות-רבעוניים-סופיים/report.pdf",
+				split: (text) => text.lastIndexOf("/"),
+				style: "font: 16px sans-serif",
 			});
+			host.style.maxWidth = "150px";
+			const { before, pieces } = await cutOf(drawn);
+			expect(before).toMatch(/^docs\/[֐-׿]/);
+			expect(rect(pieces.ellipsis).left).toBeGreaterThanOrEqual(
+				rect(pieces.before).right - 0.5,
+			);
+			expect(rect(pieces.after).left).toBeGreaterThanOrEqual(
+				rect(pieces.ellipsis).right - 0.5,
+			);
 		});
+	});
 
-		it("doesn't move the end in scripts whose letters join", async () => {
-			const { host, part } = await mount({
-				text: "مستند-التقرير-الفصلي-النهائي.docx",
-				style: "font: 16px sans-serif; max-width: 101px",
-			});
-			await vi.waitFor(() => expect(host.hasAttribute("title")).toBe(true));
-			expect((part("end") as HTMLElement).style.translate).toBe("");
-		});
-
-		it("doesn't move the end when nothing is truncated", async () => {
-			const { part } = await mount({ text: TEXT });
-			expect((part("end") as HTMLElement).style.translate).toBe("");
-		});
-
-		it("never makes the end wider than the available space", async () => {
-			const { host, part } = await mount({
-				text: TEXT,
-				endChars: 30,
-				style: "font: 16px monospace; max-width: 80px",
-			});
-			const end = part("end") as HTMLElement;
-			expect(rect(end).right).toBeLessThanOrEqual(rect(host).right + 0.5);
-			expect(rect(part("start") as HTMLElement).width).toBe(0);
-		});
-
-		it("truncates at the end when there is nothing to keep", async () => {
-			const { part } = await mount({
-				text: TEXT,
-				endChars: 0,
-				style: "font: 16px monospace; max-width: 100px",
-			});
-			expect(part("end")).toBeNull();
-			const start = part("start") as HTMLElement;
-			expect(start.scrollWidth).toBeGreaterThan(start.clientWidth);
-		});
-
-		it("preserves spaces at the split", async () => {
-			const { part } = await mount({ text: "two words", endChars: 5 });
-			const start = part("start") as HTMLElement;
-			expect(start.textContent).toBe("two ");
-			expect(start.scrollWidth).toBeGreaterThan(0);
-			const space = document.createElement("span");
-			space.style.cssText = "font: 16px monospace; white-space: pre";
-			space.textContent = "two ";
-			document.body.append(space);
-			expect(rect(start).width).toBeCloseTo(rect(space).width, 1);
-			space.remove();
+	describe("forced direction", () => {
+		it("puts the end on the left of Latin text with dir=rtl", async () => {
+			const { host, drawn } = await mount({ text: TEXT, dir: "rtl" });
+			host.style.maxWidth = "150px";
+			const { after, pieces } = await cutOf(drawn);
+			expect(after).toBe("-2.pdf");
+			expect(rect(pieces.after).right).toBeLessThanOrEqual(
+				rect(pieces.before).left + 0.5,
+			);
 		});
 	});
 
@@ -156,55 +244,21 @@ describe("MiddleEllipsis", () => {
 		const split = () => ({ head: 9, end: TEXT.length - 6 });
 
 		it("keeps the head whole while the start shrinks", async () => {
-			const { part } = await mount({
-				text: TEXT,
-				split,
-				style: "font: 16px monospace; max-width: 200px",
-			});
-			const head = part("head") as HTMLElement;
-			const start = part("start") as HTMLElement;
-			expect(head.textContent).toBe("quarterly");
-			expect(head.scrollWidth).toBeLessThanOrEqual(head.clientWidth);
-			expect(start.scrollWidth).toBeGreaterThan(start.clientWidth);
-			expect(part("end")?.textContent).toBe("-2.pdf");
+			const { host, drawn } = await mount({ text: TEXT, split });
+			host.style.maxWidth = "200px";
+			const { before, after } = await cutOf(drawn);
+			expect(before.startsWith("quarterly")).toBe(true);
+			expect(before.length).toBeGreaterThan(9);
+			expect(after).toBe("-2.pdf");
 		});
 
 		it("truncates the head once the start is gone, before the end", async () => {
-			const { host, part } = await mount({
-				text: TEXT,
-				split,
-				style: "font: 16px monospace; max-width: 100px",
-			});
-			const head = part("head") as HTMLElement;
-			const end = part("end") as HTMLElement;
-			expect(rect(part("start") as HTMLElement).width).toBe(0);
-			expect(head.scrollWidth).toBeGreaterThan(head.clientWidth);
-			expect(end.scrollWidth).toBeLessThanOrEqual(end.clientWidth);
-			expect(rect(end).right).toBeLessThanOrEqual(rect(host).right + 0.5);
-			await vi.waitFor(() => expect(host.title).toBe(TEXT));
-		});
-
-		it("moves the end up to the head's ellipsis", async () => {
-			const { host, part } = await mount({ text: TEXT, split });
-			const head = part("head") as HTMLElement;
-			const end = part("end") as HTMLElement;
-			const character = rect(end).width / 6;
-			// The ellipsis, three whole characters and half of the next.
-			host.style.maxWidth = `${rect(end).width + 4.5 * character}px`;
-
+			const { host, drawn, character } = await mount({ text: TEXT, split });
+			// Five characters of the head, the ellipsis and the end.
+			host.style.maxWidth = `${12.5 * character()}px`;
 			await vi.waitFor(() =>
-				expect(rect(end).left).toBeCloseTo(rect(head).right - character / 2, 0),
+				expect(drawn()).toMatchObject({ before: "quart", after: "-2.pdf" }),
 			);
-		});
-
-		it("hides the head from screen readers", async () => {
-			const { part } = await mount({ text: TEXT, split });
-			expect(part("head")?.getAttribute("aria-hidden")).toBe("true");
-		});
-
-		it("is left out without a head", async () => {
-			const { part } = await mount({ text: TEXT });
-			expect(part("head")).toBeNull();
 		});
 	});
 
@@ -226,13 +280,14 @@ describe("MiddleEllipsis", () => {
 		});
 
 		it("updates when the text changes", async () => {
-			const { host, rerender } = await mount({
+			const { host, rerender, drawn } = await mount({
 				text: "short.txt",
 				style: "font: 16px monospace; max-width: 150px",
 			});
 			expect(host.hasAttribute("title")).toBe(false);
 			await rerender({ text: TEXT });
 			await vi.waitFor(() => expect(host.title).toBe(TEXT));
+			expect(drawn()?.after).toBe("-2.pdf");
 		});
 	});
 
@@ -253,20 +308,67 @@ describe("MiddleEllipsis", () => {
 	});
 
 	describe("accessibility", () => {
-		it("exposes the full text once and hides the visible parts", async () => {
-			const { host, part } = await mount({ text: TEXT });
+		it("exposes the full text once and hides the drawn text", async () => {
+			const { host, text, drawn } = await mount({ text: TEXT });
+			host.style.maxWidth = "150px";
+			await cutOf(drawn);
 			expect(host.hasAttribute("aria-label")).toBe(false);
-			expect(part("text")?.textContent).toBe(TEXT);
-			expect(part("text")?.hasAttribute("aria-hidden")).toBe(false);
-			expect(part("start")?.getAttribute("aria-hidden")).toBe("true");
-			expect(part("end")?.getAttribute("aria-hidden")).toBe("true");
+			expect(text.textContent).toBe(TEXT);
+			expect(text.closest("[aria-hidden]")).toBeNull();
+			expect(host.querySelector(".drawn")?.getAttribute("aria-hidden")).toBe(
+				"true",
+			);
+			expect(host.querySelector(".probe")?.getAttribute("aria-hidden")).toBe(
+				"true",
+			);
+		});
+	});
+
+	describe("selection", () => {
+		const select = (element: Element) => {
+			const selection = document.getSelection() as Selection;
+			selection.selectAllChildren(element);
+			return selection;
+		};
+
+		it("selects the text as a whole", async () => {
+			const { text } = await mount({ text: TEXT });
+			const style = getComputedStyle(text);
+			expect(style.userSelect || style.webkitUserSelect).toBe("all");
 		});
 
-		it("leaves the hidden copy out of selections", async () => {
-			const { part } = await mount({ text: TEXT });
-			expect(getComputedStyle(part("text") as HTMLElement).userSelect).toBe(
-				"none",
+		it("copies exactly the full text while truncated", async () => {
+			const { host, text, drawn } = await mount({ text: TEXT });
+			host.style.maxWidth = "150px";
+			await cutOf(drawn);
+			// Selecting any of the text selects all of it.
+			const selection = select(text);
+			expect(selection.toString()).toBe(TEXT);
+			selection.removeAllRanges();
+		});
+
+		it("shows the drawn text as selected while the text is", async () => {
+			const { host, drawn } = await mount({ text: TEXT });
+			host.style.maxWidth = "150px";
+			const { line } = await cutOf(drawn);
+			const unselected = getComputedStyle(line).backgroundColor;
+
+			const selection = select(host);
+			await vi.waitFor(() =>
+				expect(getComputedStyle(line).backgroundColor).not.toBe(unselected),
 			);
+			selection.removeAllRanges();
+			await vi.waitFor(() =>
+				expect(getComputedStyle(line).backgroundColor).toBe(unselected),
+			);
+		});
+
+		it("hides the native highlight of the full text while truncated", async () => {
+			const { host, text, drawn } = await mount({ text: TEXT });
+			host.style.maxWidth = "150px";
+			await cutOf(drawn);
+			const highlight = getComputedStyle(text, "::selection");
+			expect(highlight.backgroundColor).toBe("rgba(0, 0, 0, 0)");
 		});
 	});
 

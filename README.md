@@ -6,7 +6,7 @@ Middle ellipsis for Svelte 5. Truncates long text in the middle and keeps the en
 quarterly-report-final-version-2.pdf  →  quarterly-repo…sion-2.pdf
 ```
 
-The layout is CSS: the start is a flex item with `text-overflow: ellipsis`, the end never shrinks. That approach follows the [`MiddleEllipsis` component in Proton's web clients](https://github.com/ProtonMail/WebClients/blob/main/packages/components/components/ellipsis/MiddleEllipsis.tsx). On its own it still leaves a gap: the ellipsis follows the last character that fits, and the rest of the start stays empty, up to almost a character wide. This component measures that leftover space and moves the end over by it with a transform, so the ellipsis sits right against the end at any width.
+The usual CSS approach puts the start in a flex item with `text-overflow: ellipsis` before an end that never shrinks, as the [`MiddleEllipsis` component in Proton's web clients](https://github.com/ProtonMail/WebClients/blob/main/packages/components/components/ellipsis/MiddleEllipsis.tsx) does. It leaves a gap: the ellipsis follows the last character that fits, and the rest of the start stays empty, up to almost a character wide. This component measures the text in its own font instead and cuts it to the most whole characters that fit together with the ellipsis and the end, so the ellipsis sits right against the end at any width.
 
 **[Documentation and live demo →](https://middle-ellipsis.finn-vgtl.dev)**
 
@@ -34,12 +34,12 @@ The component is an inline flex box with `max-width: 100%`. Constrain its contai
 
 - **Split** — `split` picks what stays visible from the text itself. It returns the UTF-16 offset where the end begins, or `{ head, end }` to also keep a head at the beginning. When space runs out, the middle goes first, then the head, and the end last. An offset inside a character moves to its beginning. A missing, negative or non-finite end falls back to `endChars`, so `(text) => text.lastIndexOf("/")` works for text without a `/`.
 - **Tooltip** — while the text is truncated, the full text is shown in the native tooltip. Set `showTitle={false}` and read `bind:truncated` to show your own.
-- **Accessibility** — screen readers read the full text once, as one word. The visible parts are hidden from them; copying a selection still copies the full text.
+- **Accessibility** — screen readers read the full text once, as one word. The drawn text is hidden from them.
+- **Selection** — truncated or not, the text is selected as a whole: dragging over any of it selects all of it, and copying gives exactly the full text.
 - **Characters** — `endChars` counts grapheme clusters, so an emoji, a flag or a letter with an accent is never cut in half.
-- **Direction** — `dir="auto"` by default, so right-to-left text keeps its end on the left, and left-to-right text stays left-to-right on a right-to-left page. Only pass a `dir` that matches the text: forcing `dir="rtl"` on Latin text makes browsers cut off its beginning instead of its middle.
-- **Joined scripts** — in Arabic and other scripts whose letters join, the gap after the ellipsis is left as is. WebKit changes the shape of the letter before the ellipsis, so closing the gap could make the end overlap it.
-- **Long ends** — when the end alone is wider than the space, the start disappears and the end is truncated at its own end.
-- **SSR** — the split happens during rendering, so the server sends the truncated layout. Closing the gap and `truncated` wait for the browser.
+- **Direction** — `dir="auto"` by default, so right-to-left text keeps its end on the left, and left-to-right text stays left-to-right on a right-to-left page. Only pass a `dir` that matches the text: forcing `dir="rtl"` on Latin text puts its end on the left.
+- **Long ends** — when the end and the ellipsis alone are wider than the space, the head and the start disappear and the end is cut at its own end.
+- **SSR** — the server sends the full text, truncated at its end by `text-overflow: ellipsis`. Cutting it in the middle and `truncated` wait for the browser to measure it.
 
 ## Props
 
