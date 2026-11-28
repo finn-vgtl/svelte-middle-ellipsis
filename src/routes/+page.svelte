@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { afterLast, fileName, MiddleEllipsis } from "#lib";
+	import {
+		afterLast,
+		fileName,
+		MiddleEllipsis,
+		type SplitFunction,
+	} from "#lib";
 
 	import CodeBlock from "../site/CodeBlock.svelte";
 	import InstallCommand from "../site/InstallCommand.svelte";
@@ -13,10 +18,36 @@
 	const description =
 		"Middle ellipsis for Svelte 5. Truncates text in the middle with plain CSS, keeps the end visible, and puts the ellipsis right up against it.";
 
-	let text = $state("quarterly-report-final-version-2.pdf");
+	/** The playground's `split` choices, each with a text that shows it off. */
+	const presets: { label: string; split?: SplitFunction; sample: string }[] = [
+		{
+			label: "none (endChars)",
+			sample: "quarterly-report-final-version-2.pdf",
+		},
+		{
+			label: "fileName({ before: 2 })",
+			split: fileName({ before: 2 }),
+			sample: "quarterly-report-final-version-2.pdf",
+		},
+		{
+			label: 'afterLast("/", { head: 4 })',
+			split: afterLast("/", { head: 4 }),
+			sample: "src/routes/settings/notifications/+page.svelte",
+		},
+	];
+
+	let text = $state(presets[0].sample);
 	let width = $state(220);
 	let endChars = $state(8);
+	let preset = $state(0);
 	let truncated = $state(false);
+
+	/** Switches the preset, and the text along with it unless it was edited. */
+	const choosePreset = (index: number) => {
+		if (presets.some(({ sample }) => sample === text))
+			text = presets[index].sample;
+		preset = index;
+	};
 
 	const files = [
 		"IMG_20261114_183522_HDR.jpg",
@@ -81,7 +112,7 @@
 		<h2 id="playground-title" class="visually-hidden">Playground</h2>
 		<div class="stage">
 			<div class="box" style:width="{width}px">
-				<MiddleEllipsis {text} {endChars} bind:truncated />
+				<MiddleEllipsis {text} {endChars} split={presets[preset].split} bind:truncated />
 			</div>
 		</div>
 		<div class="controls">
@@ -96,6 +127,17 @@
 			<label class="field">
 				<span>endChars <output>{endChars}</output></span>
 				<input type="range" min="0" max="20" bind:value={endChars} />
+			</label>
+			<label class="field">
+				<span>split</span>
+				<select
+					value={preset}
+					onchange={(event) => choosePreset(Number(event.currentTarget.value))}
+				>
+					{#each presets as { label }, index (label)}
+						<option value={index}>{label}</option>
+					{/each}
+				</select>
 			</label>
 			<p class="status" aria-live="polite">{truncated ? "Truncated" : "Fits"}</p>
 		</div>
@@ -319,7 +361,8 @@
 		grid-column: 1 / -1;
 	}
 
-	.field input[type="text"] {
+	.field input[type="text"],
+	.field select {
 		font: inherit;
 		font-size: 0.95rem;
 		padding: 0.45rem 0.6rem;
@@ -327,6 +370,13 @@
 		border-radius: 6px;
 		background: var(--surface);
 		color: var(--text);
+	}
+
+	/* As tall as the select, so labels and controls line up across the row. */
+	.field input[type="range"],
+	.field select {
+		height: 2.25rem;
+		margin: 0;
 	}
 
 	.field input[type="range"] {
