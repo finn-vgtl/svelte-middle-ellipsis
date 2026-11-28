@@ -30,8 +30,13 @@
 			sample: "quarterly-report-final-version-2.pdf",
 		},
 		{
-			label: 'afterLast("/", { head: 4 })',
-			split: afterLast("/", { head: 4 }),
+			label: 'afterLast("/")',
+			split: afterLast("/"),
+			sample: "src/routes/settings/notifications/+page.svelte",
+		},
+		{
+			label: "() => ({ head: 4 })",
+			split: () => ({ head: 4 }),
 			sample: "src/routes/settings/notifications/+page.svelte",
 		},
 	];
@@ -75,7 +80,7 @@
 			name: "split",
 			type: "(text) => number | { head, end }",
 			fallback: "—",
-			body: "Picks the end, and optionally a head that stays visible at the beginning, from the text. Returns UTF-16 offsets. Takes precedence over endChars, which applies when it returns no valid end.",
+			body: "Picks the end, or a head that stays at the beginning, from the text. Returns UTF-16 offsets. Takes precedence over endChars, which applies when it returns no valid end.",
 		},
 		{
 			name: "showTitle",
@@ -152,8 +157,8 @@
 			character that fits and the rest of the box stays empty, up to almost a character wide.
 		</p>
 		<p>
-			Here, the start only takes the width its text needs, and the end is moved over by however
-			much space the ellipsis left.
+			Here, the text is measured in its own font and cut to the most whole characters that fit
+			with the ellipsis and the end, so the ellipsis sits right against the end.
 		</p>
 		<div class="compare">
 			<figure>
@@ -207,7 +212,11 @@
 		<ul class="notes">
 			<li>
 				<strong>Accessibility</strong> — screen readers read the full text once, as one word. The
-				visible parts are hidden from them; copying a selection still copies the full text.
+				drawn text is hidden from them.
+			</li>
+			<li>
+				<strong>Selection</strong> — the text is selected as a whole: dragging over any of it
+				selects all of it, and copying gives exactly the full text.
 			</li>
 			<li>
 				<strong>Characters</strong> — <code>endChars</code> counts grapheme clusters, so an emoji,
@@ -216,11 +225,11 @@
 			<li>
 				<strong>Direction</strong> — <code>dir="auto"</code> by default, so right-to-left text keeps
 				its end on the left. Only pass a <code>dir</code> that matches the text: forcing
-				<code>dir="rtl"</code> on Latin text makes browsers cut off its beginning instead.
+				<code>dir="rtl"</code> on Latin text puts its end on the left.
 			</li>
 			<li>
-				<strong>SSR</strong> — the split happens during rendering, so the server sends the truncated
-				layout. Closing the gap and <code>truncated</code> wait for the browser.
+				<strong>SSR</strong> — the server sends the full text, truncated at its end. Cutting it in
+				the middle and <code>truncated</code> wait for the browser to measure it.
 			</li>
 		</ul>
 	</section>
@@ -229,14 +238,15 @@
 		<h2 id="split-title">Choosing what stays visible</h2>
 		<p>
 			Pass <code>split</code> to pick the end from the text itself, such as everything after the
-			last <code>/</code>, and optionally a head that stays visible at the beginning. When space
-			runs out, the middle goes first, then the head, and the end last.
+			last <code>/</code>, or a head that stays at the beginning. Without a head, the middle goes
+			first and the end last. With a head, everything after it is cut at its beginning until the
+			ellipsis is in the middle, and from then on it stays there.
 		</p>
 		<ul class="files narrow">
 			<li>
 				<MiddleEllipsis
 					text="src/routes/settings/notifications/+page.svelte"
-					split={afterLast("/", { head: 4 })}
+					split={afterLast("/")}
 				/>
 			</li>
 			<li>
@@ -248,7 +258,7 @@
 			<li>
 				<MiddleEllipsis
 					text="INV-2026-000417-EXAMPLE-CORP"
-					split={(text) => ({ head: text.indexOf("-") + 1, end: text.length - 4 })}
+					split={(text) => ({ head: text.indexOf("-") + 1 })}
 				/>
 			</li>
 		</ul>

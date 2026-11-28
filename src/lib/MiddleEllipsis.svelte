@@ -10,7 +10,7 @@
 	https://github.com/finn-vgtl/svelte-middle-ellipsis for all props.
 -->
 <script lang="ts">
-	import { ellipsisGap } from "./ellipsisGap";
+	import { type CutText, cutText, ELLIPSIS } from "./cutText";
 	import { splitText } from "./split";
 	import type { MiddleEllipsisProps } from "./types";
 
@@ -27,37 +27,60 @@
 
 	const parts = $derived(splitText(text, endChars, split));
 
-	let host = $state<HTMLSpanElement>();
-	let headElement = $state<HTMLSpanElement>();
-	let startElement = $state<HTMLSpanElement>();
-	let ellipsisElement = $state<HTMLSpanElement>();
+	let textElement = $state<HTMLSpanElement>();
+	let probeElement = $state<HTMLSpanElement>();
 
-	/** How far the end moves towards the start, to close the gap after the ellipsis. */
-	let shift = $state(0);
-	let rtl = $state(false);
+	/** The truncated text drawn over the full text, or `undefined` while the full text shows. */
+	let cut = $state<CutText>();
+	/** Whether the selection includes the text, which then shows as selected as a whole. */
+	let selected = $state(false);
 
-	// The start and then the head shrink with the available width, which the observer sees. A new
-	// text or a font that finishes loading can change the overflow without resizing either, so both
-	// re-measure. The shift is a transform, which doesn't change the layout, so measuring never loops.
+	/**
+	 * Fills the probe like the drawn text: each part isolated, so text in another direction keeps
+	 * to its side of the ellipsis.
+	 */
+	const fillProbe = (probe: HTMLElement, whole: string, value?: CutText) => {
+		if (!value) {
+			probe.textContent = whole;
+			return;
+		}
+		const isolate = (content: string) => {
+			const element = document.createElement("bdi");
+			element.textContent = content;
+			return element;
+		};
+		const ellipsis = document.createElement("span");
+		ellipsis.textContent = ELLIPSIS;
+		probe.replaceChildren(
+			isolate(value.before),
+			ellipsis,
+			isolate(value.after),
+		);
+	};
+
+	// The full text keeps its place in the layout, so its width only changes with the available
+	// width, which the observer sees, and drawing over it never feeds back into it. A new text or a
+	// font that finishes loading changes what fits without resizing it, so both re-measure.
 	$effect(() => {
-		const element = startElement;
-		const head = headElement;
-		const ellipsis = ellipsisElement;
-		if (!host || !element || !ellipsis) return;
-		const root = host;
-		const hasEnd = parts.end !== "";
-		const overflows = (part: HTMLElement | undefined) =>
-			!!part && part.scrollWidth > part.clientWidth;
+		const element = textElement;
+		const probe = probeElement;
+		if (!element || !probe) return;
+		const current = parts;
+		const whole = current.head + current.start + current.end;
 
 		const measure = () => {
-			truncated = overflows(element) || overflows(head);
-			rtl = getComputedStyle(root).direction === "rtl";
-			// Once the start is gone, the head carries the ellipsis and leaves the gap instead.
-			shift =
-				truncated && hasEnd
-					? ellipsisGap(element, ellipsis) ||
-						(head ? ellipsisGap(head, ellipsis) : 0)
-					: 0;
+			const next = cutText(
+				current,
+				element.getBoundingClientRect().width,
+				(value) => {
+					fillProbe(probe, whole, value);
+					return probe.getBoundingClientRect().width;
+				},
+			);
+			// Left in the probe, the last candidate would end up in copied text in WebKit.
+			probe.textContent = "";
+			cut = next;
+			truncated = next !== undefined;
 		};
 		measure();
 
@@ -71,7 +94,6 @@
 
 		const observer = new ResizeObserver(scheduleMeasure);
 		observer.observe(element);
-		if (head) observer.observe(head);
 		document.fonts?.addEventListener("loadingdone", scheduleMeasure);
 		return () => {
 			cancelAnimationFrame(frame);
@@ -79,39 +101,51 @@
 			document.fonts?.removeEventListener("loadingdone", scheduleMeasure);
 		};
 	});
+
+	// The full text is selected as a whole, and is transparent while truncated, so the drawn text
+	// shows the selection instead.
+	$effect(() => {
+		const element = textElement;
+		if (!element || !cut) {
+			selected = false;
+			return;
+		}
+		const update = () => {
+			const selection = document.getSelection();
+			selected =
+				!!selection &&
+				!selection.isCollapsed &&
+				selection.containsNode(element, true);
+		};
+		update();
+		document.addEventListener("selectionchange", update);
+		return () => document.removeEventListener("selectionchange", update);
+	});
 </script>
 
 <!--
-	The start shrinks and gets the native text-overflow ellipsis; the end never shrinks. Both are
-	flex items in one line, so the ellipsis sits directly before the end, wherever the start stops.
-	The head and the start share the body, where the head takes up to all of its width: the start
-	shrinks to nothing first, then the head is truncated, and the end only once the body is gone.
-
-	The ellipsis leaves the rest of the start empty, up to almost a character wide, so the end is
-	moved over by that much. Until the browser has measured it, as when rendered on the server,
-	the gap shows.
-
-	Screen readers get the full text from the hidden copy. The visible parts are hidden from them,
-	since flex items are separate boxes and would be read as two words.
+	The full text sets the size, is what screen readers read and what selecting copies, and shows
+	until the browser has measured, as when rendered on the server, truncated at its end. Once
+	measured and too wide, it turns transparent and the text cut to fit is drawn over it. The drawn
+	text is generated content, which can't be selected, copied or found, and is hidden from screen
+	readers.
 -->
 <span
 	dir="auto"
 	{...rest}
 	class={className ? `middle-ellipsis ${className}` : "middle-ellipsis"}
 	title={title ?? (showTitle && truncated ? text : undefined)}
-	bind:this={host}
-	><span class="text">{text}</span><span class="probe" aria-hidden="true" bind:this={ellipsisElement}
-		>…</span
-	><span class="body"
-		>{#if parts.head}<span class="head" aria-hidden="true" bind:this={headElement}
-				>{parts.head}</span
-			>{/if}<span class="start" aria-hidden="true" bind:this={startElement}>{parts.start}</span
-		></span
-	>{#if parts.end}<span
-			class="end"
-			aria-hidden="true"
-			style:translate={shift ? `${rtl ? shift : -shift}px` : undefined}>{parts.end}</span
-		>{/if}</span
+	><span class="slot" class:cut class:selected
+		><span class="text" bind:this={textElement}>{text}</span
+		>{#if cut}<span class="drawn" aria-hidden="true"
+				><span class="line"
+					><bdi class="piece" data-text={cut.before}></bdi><span
+						class="piece"
+						data-text={ELLIPSIS}
+					></span><bdi class="piece" data-text={cut.after}></bdi></span
+				></span
+			>{/if}</span
+	><span class="probe" aria-hidden="true" bind:this={probeElement}></span></span
 >
 
 <style>
@@ -122,50 +156,64 @@
 		white-space: pre;
 	}
 
-	/* Visually hidden, and left out of selections so copying doesn't duplicate the text. */
-	.text {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		margin: -1px;
-		padding: 0;
+	/*
+		Holds the full text and the drawn text over it in one grid cell, so both are laid out alike
+		and share their baseline to the fraction of a pixel.
+	*/
+	.slot {
+		display: grid;
+		grid-template-columns: minmax(0, auto);
+		min-width: 0;
+	}
+
+	.text,
+	.drawn {
+		grid-area: 1 / 1;
+		min-width: 0;
 		overflow: hidden;
-		clip-path: inset(50%);
-		border: 0;
+	}
+
+	.text {
+		text-overflow: ellipsis;
+		-webkit-user-select: all;
+		user-select: all;
+	}
+
+	.cut > .text {
+		text-overflow: clip;
+		color: transparent;
+		-webkit-text-fill-color: transparent;
+		text-shadow: none;
+	}
+
+	.cut > .text::selection {
+		color: transparent;
+		-webkit-text-fill-color: transparent;
+		background: transparent;
+	}
+
+	/* Comes after the full text, so it is painted over it. */
+	.drawn {
+		pointer-events: none;
+		-webkit-user-select: none;
 		user-select: none;
 	}
 
-	/* Measures how wide the ellipsis is in the inherited font. */
+	.selected .line {
+		background: Highlight;
+		color: HighlightText;
+	}
+
+	.piece::before {
+		content: attr(data-text);
+	}
+
+	/* Measures candidate text in the inherited font. */
 	.probe {
 		position: absolute;
 		visibility: hidden;
 		pointer-events: none;
-	}
-
-	.body {
-		display: flex;
-		min-width: 0;
-	}
-
-	/* Truncated at its own end only once the start is gone. */
-	.head {
-		flex-shrink: 0;
-		max-width: 100%;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-
-	/* `overflow: hidden` also lets the flex item shrink below its content width. */
-	.start {
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-
-	/* Truncated at its own end only when it is wider than everything available. */
-	.end {
-		flex-shrink: 0;
-		max-width: 100%;
-		overflow: hidden;
-		text-overflow: ellipsis;
+		-webkit-user-select: none;
+		user-select: none;
 	}
 </style>
