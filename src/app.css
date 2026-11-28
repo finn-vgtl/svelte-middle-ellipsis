@@ -164,3 +164,33 @@ a {
 	overflow-wrap: anywhere;
 	pointer-events: none;
 }
+
+/* Lists and single lines of the examples, in a resizable box or on their own. */
+.files {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	max-width: 24rem;
+}
+
+.files li {
+	padding: 0.6rem 1rem;
+	font-size: 0.95rem;
+}
+
+.files li + li {
+	border-top: 1px solid var(--border);
+}
+
+/* Inside a resizable box, which draws the border and sets the width. */
+.files.boxed {
+	border: 0;
+	max-width: none;
+}
+
+.demo-text {
+	padding: 0.6rem 1rem;
+	font-size: 0.95rem;
+}

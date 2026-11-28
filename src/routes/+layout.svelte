@@ -1,13 +1,26 @@
 <script lang="ts">
 	import "../app.css";
 
+	import { onNavigate } from "$app/navigation";
 	import { asset, resolve } from "$app/paths";
+	import { page } from "$app/state";
 
 	import ExternalLink from "../site/ExternalLink.svelte";
 	import { syntaxThemeCss } from "../site/highlight";
 	import { NPM_URL, REPOSITORY_URL, SITE_NAME } from "../site/site";
 
 	let { children } = $props();
+
+	const isDocs = $derived(page.route.id?.startsWith("/docs") ?? false);
+
+	// Smooth scrolling is meant for in-page links. When the route changes, SvelteKit resets or
+	// restores the scroll position itself, and that should jump instead of gliding across the page.
+	onNavigate(({ from, to }) => {
+		if (from?.url.pathname === to?.url.pathname) return;
+		const root = document.documentElement;
+		root.style.scrollBehavior = "auto";
+		return () => root.style.removeProperty("scroll-behavior");
+	});
 </script>
 
 <svelte:head>
@@ -23,8 +36,7 @@
 			<span>{SITE_NAME}</span>
 		</a>
 		<nav aria-label="Main">
-			<a href="#usage">Usage</a>
-			<a href="#props">Props</a>
+			<a href={resolve("/docs")} aria-current={isDocs ? "page" : undefined}>Docs</a>
 			<ExternalLink href={NPM_URL}>npm</ExternalLink>
 			<ExternalLink href={REPOSITORY_URL}>GitHub</ExternalLink>
 		</nav>
@@ -39,6 +51,7 @@
 	<div class="container inner">
 		<p>MIT licensed.</p>
 		<nav aria-label="Footer">
+			<a href={resolve("/docs")}>Docs</a>
 			<ExternalLink href={NPM_URL}>npm</ExternalLink>
 			<ExternalLink href={REPOSITORY_URL}>GitHub</ExternalLink>
 		</nav>
@@ -114,7 +127,8 @@
 		font-size: 0.9rem;
 	}
 
-	nav :global(a:hover) {
+	nav :global(a:hover),
+	nav a[aria-current="page"] {
 		color: var(--text);
 	}
 
