@@ -1,6 +1,14 @@
 import { characterEnds } from "./split";
 
 /**
+ * Scripts whose letters join, and change shape at the end of a word. WebKit reshapes the letter
+ * before the ellipsis, so its width differs from the measured one and moving the end could make it
+ * overlap the ellipsis. A gap is the safer mistake.
+ */
+const JOINING_SCRIPT =
+	/[\p{Script=Arabic}\p{Script=Syriac}\p{Script=Nko}\p{Script=Mongolian}\p{Script=Mandaic}\p{Script=Adlam}\p{Script=Hanifi_Rohingya}]/u;
+
+/**
  * The empty space between the ellipsis and the far edge of a truncated `start` element.
  *
  * `text-overflow: ellipsis` draws the ellipsis right after the last character that still fits
@@ -8,11 +16,15 @@ import { characterEnds } from "./split";
  * repeats that rule: it finds the longest run of whole characters that fits beside an ellipsis as
  * wide as `ellipsis`, and returns the width left over.
  *
- * Returns `0` when the start isn't truncated or has no text.
+ * Returns `0` when the start isn't truncated, has no text, or is in a script whose letters join.
  */
 function ellipsisGap(start: HTMLElement, ellipsis: HTMLElement): number {
 	const node = start.firstChild;
-	if (!(node instanceof Text) || start.scrollWidth <= start.clientWidth) {
+	if (
+		!(node instanceof Text) ||
+		start.scrollWidth <= start.clientWidth ||
+		JOINING_SCRIPT.test(node.data)
+	) {
 		return 0;
 	}
 

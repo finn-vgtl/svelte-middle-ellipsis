@@ -163,7 +163,8 @@
 			</li>
 			<li>
 				<strong>Direction</strong> — <code>dir="auto"</code> by default, so right-to-left text keeps
-				its end on the left. Pass <code>dir</code> to override it.
+				its end on the left. Only pass a <code>dir</code> that matches the text: forcing
+				<code>dir="rtl"</code> on Latin text makes browsers cut off its beginning instead.
 			</li>
 			<li>
 				<strong>SSR</strong> — the split happens during rendering, so the server sends the truncated

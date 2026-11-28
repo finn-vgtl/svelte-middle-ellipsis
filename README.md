@@ -33,7 +33,8 @@ The component is an inline flex box with `max-width: 100%`. Constrain its contai
 - **Tooltip** — while the text is truncated, the full text is shown in the native tooltip. Set `showTitle={false}` and read `bind:truncated` to show your own.
 - **Accessibility** — screen readers read the full text once, as one word. The visible parts are hidden from them; copying a selection still copies the full text.
 - **Characters** — `endChars` counts grapheme clusters, so an emoji, a flag or a letter with an accent is never cut in half.
-- **Direction** — `dir="auto"` by default, so right-to-left text keeps its end on the left. Pass `dir` to override it.
+- **Direction** — `dir="auto"` by default, so right-to-left text keeps its end on the left, and left-to-right text stays left-to-right on a right-to-left page. Only pass a `dir` that matches the text: forcing `dir="rtl"` on Latin text makes browsers cut off its beginning instead of its middle.
+- **Joined scripts** — in Arabic and other scripts whose letters join, the gap after the ellipsis is left as is. WebKit changes the shape of the letter before the ellipsis, so closing the gap could make the end overlap it.
 - **Long ends** — when the end alone is wider than the space, the start disappears and the end is truncated at its own end.
 - **SSR** — the split happens during rendering, so the server sends the truncated layout. Closing the gap and `truncated` wait for the browser.
 

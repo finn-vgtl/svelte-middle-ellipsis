@@ -51,12 +51,21 @@
 		};
 		measure();
 
-		const observer = new ResizeObserver(measure);
+		// Measuring inside the observer callback would apply its changes in the same rendering step,
+		// which browsers report as a ResizeObserver loop error. The next frame is soon enough.
+		let frame = 0;
+		const scheduleMeasure = () => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(measure);
+		};
+
+		const observer = new ResizeObserver(scheduleMeasure);
 		observer.observe(element);
-		document.fonts?.addEventListener("loadingdone", measure);
+		document.fonts?.addEventListener("loadingdone", scheduleMeasure);
 		return () => {
+			cancelAnimationFrame(frame);
 			observer.disconnect();
-			document.fonts?.removeEventListener("loadingdone", measure);
+			document.fonts?.removeEventListener("loadingdone", scheduleMeasure);
 		};
 	});
 </script>

@@ -18,6 +18,40 @@ const mount = async (props: MiddleEllipsisProps) => {
 
 const rect = (element: Element) => element.getBoundingClientRect();
 
+/**
+ * Narrows the host so the start holds the ellipsis, six whole characters and about half of the
+ * next, and returns the width that `text-overflow` leaves empty after the ellipsis. Measured, not
+ * hardcoded, since the monospace font and its character width differ between systems. WebKit
+ * rounds glyph advances, so results are only compared to half a pixel.
+ */
+const narrowToHalfACharacter = async (
+	host: HTMLElement,
+	start: HTMLElement,
+	end: HTMLElement,
+) => {
+	// Monospace makes every character, the ellipsis included, the same width.
+	const character = rect(end).width / 6;
+	host.style.maxWidth = `${rect(end).width + 7.5 * character}px`;
+	await vi.waitFor(() => expect(host.title).toBe(TEXT));
+
+	const available = rect(start).width - character;
+	return available - Math.floor(available / character + 1e-6) * character;
+};
+
+/** Collects the errors a ResizeObserver reports when its callback changes the layout it observes. */
+const resizeObserverLoops = () => {
+	const errors: string[] = [];
+	const listener = (event: ErrorEvent) => {
+		if (event.message.includes("ResizeObserver loop"))
+			errors.push(event.message);
+	};
+	window.addEventListener("error", listener);
+	return {
+		errors,
+		stop: () => window.removeEventListener("error", listener),
+	};
+};
+
 describe("MiddleEllipsis", () => {
 	describe("layout", () => {
 		it("doesn't truncate text that fits", async () => {
@@ -44,33 +78,37 @@ describe("MiddleEllipsis", () => {
 		});
 
 		it("moves the end up to the ellipsis", async () => {
-			// Monospace makes every character, the ellipsis included, the same width.
-			const { part } = await mount({
-				text: TEXT,
-				style: "font: 16px monospace; max-width: 155px",
-			});
+			const { host, part } = await mount({ text: TEXT });
 			const start = part("start") as HTMLElement;
 			const end = part("end") as HTMLElement;
-			const character = rect(end).width / 6;
+			const gap = await narrowToHalfACharacter(host, start, end);
 
-			const available = rect(start).width - character;
-			const gap = available - Math.floor(available / character) * character;
-			expect(gap).toBeGreaterThan(1);
 			await vi.waitFor(() =>
-				expect(rect(end).left).toBeCloseTo(rect(start).right - gap, 1),
+				expect(rect(end).left).toBeCloseTo(rect(start).right - gap, 0),
 			);
 		});
 
 		it("moves the end the other way in right-to-left text", async () => {
 			const { part } = await mount({
-				text: TEXT,
-				dir: "rtl",
-				style: "font: 16px monospace; max-width: 155px",
+				text: "דוח-רבעוני-סופי-גרסה-2.pdf",
+				style: "font: 16px sans-serif; max-width: 101px",
 			});
 			const end = part("end") as HTMLElement;
-			await vi.waitFor(() =>
-				expect(Number.parseFloat(end.style.translate)).toBeGreaterThan(1),
-			);
+			await vi.waitFor(() => {
+				const shift = Number.parseFloat(end.style.translate);
+				// Right, by less than one character.
+				expect(shift).toBeGreaterThan(0);
+				expect(shift).toBeLessThan(16);
+			});
+		});
+
+		it("doesn't move the end in scripts whose letters join", async () => {
+			const { host, part } = await mount({
+				text: "مستند-التقرير-الفصلي-النهائي.docx",
+				style: "font: 16px sans-serif; max-width: 101px",
+			});
+			await vi.waitFor(() => expect(host.hasAttribute("title")).toBe(true));
+			expect((part("end") as HTMLElement).style.translate).toBe("");
 		});
 
 		it("doesn't move the end when nothing is truncated", async () => {
@@ -116,14 +154,19 @@ describe("MiddleEllipsis", () => {
 
 	describe("truncated", () => {
 		it("updates when the available width changes", async () => {
+			const loops = resizeObserverLoops();
 			const { host } = await mount({ text: TEXT });
 			expect(host.hasAttribute("title")).toBe(false);
 
-			host.style.maxWidth = "120px";
-			await vi.waitFor(() => expect(host.title).toBe(TEXT));
-
-			host.style.maxWidth = "";
-			await vi.waitFor(() => expect(host.hasAttribute("title")).toBe(false));
+			for (const width of ["120px", "", "155px", "90px", ""]) {
+				host.style.maxWidth = width;
+				const expected = width ? TEXT : null;
+				await vi.waitFor(() =>
+					expect(host.getAttribute("title")).toBe(expected),
+				);
+			}
+			loops.stop();
+			expect(loops.errors).toEqual([]);
 		});
 
 		it("updates when the text changes", async () => {
