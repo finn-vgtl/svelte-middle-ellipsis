@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 
 import MiddleEllipsis from "./MiddleEllipsis.svelte";
+import { head, ratio, tail } from "./split";
 import type { MiddleEllipsisProps } from "./types";
 
 const TEXT = "quarterly-report-final-version-2.pdf";
@@ -28,8 +29,19 @@ const mount = async (props: MiddleEllipsisProps) => {
 			line: host.querySelector(".line") as HTMLElement,
 		};
 	};
-	/** The width of one character, in the monospace font the tests use by default. */
-	const character = () => rect(text).width / [...text.textContent].length;
+	/**
+	 * The width of one character, in the monospace font the tests use by default. Measured apart
+	 * from the text, which a long text would make look narrower than it is.
+	 */
+	const character = () => {
+		const probe = document.createElement("span");
+		probe.style.position = "absolute";
+		probe.textContent = "0".repeat(10);
+		host.append(probe);
+		const width = rect(probe).width / 10;
+		probe.remove();
+		return width;
+	};
 	return { ...screen, host, text, slot, drawn, character };
 };
 
@@ -208,7 +220,7 @@ describe("MiddleEllipsis", () => {
 		});
 
 		it("truncates at the end when there is nothing to keep", async () => {
-			const { host, drawn } = await mount({ text: TEXT, endChars: 0 });
+			const { host, drawn } = await mount({ text: TEXT, split: tail(0) });
 			host.style.maxWidth = "100px";
 			const { before, after } = await cutOf(drawn);
 			expect(after).toBe("");
@@ -217,7 +229,7 @@ describe("MiddleEllipsis", () => {
 
 		it("keeps spaces, except before the ellipsis", async () => {
 			const text = "one  two  three  four.pdf";
-			const { host, drawn, character } = await mount({ text, endChars: 4 });
+			const { host, drawn, character } = await mount({ text, split: tail(4) });
 			// "one  two  " and the ellipsis and ".pdf" would fit; the spaces before the ellipsis go.
 			host.style.maxWidth = `${15.5 * character()}px`;
 			await vi.waitFor(() => expect(drawn()?.before).toBe("one  two"));
@@ -279,7 +291,60 @@ describe("MiddleEllipsis", () => {
 	});
 
 	describe("head", () => {
-		const split = () => ({ head: 9, end: TEXT.length - 6 });
+		it("cuts everything after the head first, then the head at its end", async () => {
+			const { host, drawn, character } = await mount({
+				text: PATH,
+				split: head("/"),
+			});
+			const ellipsis = document.createElement("span");
+			ellipsis.textContent = "…";
+			host.append(ellipsis);
+			const ellipsisWidth = rect(ellipsis).width;
+			ellipsis.remove();
+			// The head is far wider than half, and still nothing of it is cut.
+			host.style.maxWidth = `${ellipsisWidth + 6.5 * character()}px`;
+			await vi.waitFor(() =>
+				expect(drawn()).toMatchObject({ before: "src/", after: "te" }),
+			);
+			host.style.maxWidth = `${ellipsisWidth + 4.5 * character()}px`;
+			await vi.waitFor(() =>
+				expect(drawn()).toMatchObject({ before: "src/", after: "" }),
+			);
+			host.style.maxWidth = `${ellipsisWidth + 2.5 * character()}px`;
+			await vi.waitFor(() =>
+				expect(drawn()).toMatchObject({ before: "sr", after: "" }),
+			);
+		});
+
+		it("keeps the whole head at every width it fits", async () => {
+			const { host, drawn, unmount } = await mount({
+				text: PATH,
+				split: head("/"),
+				style: "font: 17.6px sans-serif",
+			});
+			const full = rect(host).width;
+			for (let width = 10; width < full - 1; width += 2.3) {
+				host.style.maxWidth = `${width}px`;
+				await vi.waitFor(() => {
+					const cut = drawn();
+					expect(cut).toBeDefined();
+					const { before, after } = cut as NonNullable<typeof cut>;
+					const context = `at ${width.toFixed(1)}px: "${before}…${after}"`;
+					// Either the whole head and what fits of the rest, or part of the head alone.
+					if (before === "src/")
+						expect(PATH.endsWith(after), context).toBe(true);
+					else {
+						expect(after, context).toBe("");
+						expect("src/".startsWith(before), context).toBe(true);
+					}
+				});
+			}
+			unmount();
+		});
+	});
+
+	describe("head at a ratio of 0.5", () => {
+		const split = () => ({ head: 9, end: TEXT.length - 6, ratio: 0.5 });
 
 		it("keeps the head and cuts what follows it at its beginning", async () => {
 			const { host, drawn, character } = await mount({ text: TEXT, split });
@@ -306,7 +371,7 @@ describe("MiddleEllipsis", () => {
 		it("keeps the whole head once centred when it fits", async () => {
 			const { host, drawn, character } = await mount({
 				text: PATH,
-				split: () => ({ head: 4 }),
+				split: () => ({ head: 4, ratio: 0.5 }),
 			});
 			const ellipsis = document.createElement("span");
 			ellipsis.textContent = "…";
@@ -323,7 +388,7 @@ describe("MiddleEllipsis", () => {
 		it("stays balanced at every width once centred", async () => {
 			const { host, drawn, unmount } = await mount({
 				text: PATH,
-				split: () => ({ head: 4 }),
+				split: () => ({ head: 4, ratio: 0.5 }),
 				style: "font: 17.6px sans-serif",
 			});
 			const full = rect(host).width;
@@ -350,6 +415,82 @@ describe("MiddleEllipsis", () => {
 			}
 			expect(centred).toBeGreaterThan(0);
 			unmount();
+		});
+	});
+
+	describe("ratio", () => {
+		it("keeps the ellipsis at the ratio at every width", async () => {
+			const { host, drawn, unmount } = await mount({
+				text: PATH,
+				split: ratio(1 / 3),
+				style: "font: 17.6px sans-serif",
+			});
+			const full = rect(host).width;
+			for (let width = 30; width < full - 1; width += 2.3) {
+				host.style.maxWidth = `${width}px`;
+				await vi.waitFor(() => {
+					const cut = drawn();
+					expect(cut).toBeDefined();
+					const { before, after, pieces } = cut as NonNullable<typeof cut>;
+					const context = `at ${width.toFixed(1)}px: "${before}…${after}"`;
+					expect(PATH.startsWith(before), context).toBe(true);
+					expect(PATH.endsWith(after), context).toBe(true);
+					expect(before.length + after.length, context).toBeLessThan(
+						PATH.length,
+					);
+					const sides = rect(pieces.before).width + rect(pieces.after).width;
+					// Within a character either way.
+					expect(
+						Math.abs(rect(pieces.before).width - sides / 3),
+						context,
+					).toBeLessThan(17.6);
+				});
+			}
+			unmount();
+		});
+
+		it("truncates at the end with a ratio of 1 and at the beginning with 0", async () => {
+			const { host, drawn, unmount } = await mount({
+				text: TEXT,
+				split: ratio(1),
+			});
+			host.style.maxWidth = "100px";
+			const cut = await cutOf(drawn);
+			expect(cut.after).toBe("");
+			expect(TEXT.startsWith(cut.before)).toBe(true);
+			unmount();
+
+			const second = await mount({ text: TEXT, split: ratio(0) });
+			second.host.style.maxWidth = "100px";
+			const other = await cutOf(second.drawn);
+			expect(other.before).toBe("");
+			expect(TEXT.endsWith(other.after)).toBe(true);
+		});
+
+		it("lets a head settle at the ratio", async () => {
+			const { host, drawn, character } = await mount({
+				text: PATH,
+				split: head("/", { ratio: 0.25 }),
+			});
+			const ellipsis = document.createElement("span");
+			ellipsis.textContent = "…";
+			host.append(ellipsis);
+			const ellipsisWidth = rect(ellipsis).width;
+			ellipsis.remove();
+			// "src/" is a quarter of 16 characters, so it stays whole beside twelve.
+			host.style.maxWidth = `${ellipsisWidth + 16.5 * character()}px`;
+			await vi.waitFor(() =>
+				expect(drawn()).toMatchObject({
+					before: "src/",
+					after: PATH.slice(-12),
+				}),
+			);
+			// A quarter of 12.5 characters is less than the head, so it is cut too: the side after
+			// keeps nine characters, and the side before the remaining three.
+			host.style.maxWidth = `${ellipsisWidth + 12.5 * character()}px`;
+			await vi.waitFor(() =>
+				expect(drawn()).toMatchObject({ before: "src", after: PATH.slice(-9) }),
+			);
 		});
 	});
 

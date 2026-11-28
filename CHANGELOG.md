@@ -6,8 +6,12 @@ All notable changes to `svelte-middle-ellipsis` are documented here. The format 
 
 ### Added
 
-- `MiddleEllipsis`, a component that truncates text in the middle and keeps the last `endChars` characters visible, with the ellipsis directly before them, without the gap `text-overflow: ellipsis` leaves after it. Shows the full text in the native tooltip while truncated, exposes whether it is truncated through `bind:truncated`, and gives screen readers the full text.
-- `split` prop, which picks the end from the text itself instead of a fixed number of characters, or keeps a head at the beginning instead. With a head, everything after it is cut at its beginning until the ellipsis is in the middle, and from then on the ellipsis stays in the middle.
-- `afterLast(delimiter)` and `fileName()` helpers for `split`, to keep everything after the last `/` of a path or a file's extension, optionally with a few characters before it and a head.
+- `MiddleEllipsis`, a component that truncates text in the middle and keeps the end visible, with the ellipsis directly before it, without the gap `text-overflow: ellipsis` leaves after it. Shows the full text in the native tooltip while truncated, exposes whether it is truncated through `bind:truncated`, and gives screen readers the full text.
+- `split` prop, which decides what stays visible, from the text itself. Defaults to `tail(6)`, the last six characters.
+- `tail(count)` and `tail(delimiter)` helpers for `split`, to keep the last characters, or everything from the last delimiter on, such as the file name of a path, optionally with a few characters before it.
+- `head(count)` and `head(delimiter)` helpers, to keep the beginning instead. Everything after it is cut at its beginning first, and the head at its end once nothing else is left. With a `ratio`, such as `head("/", { ratio: 0.5 })`, the ellipsis settles at that fraction of the width once the head reaches it.
+- `ratio(fraction)` helper, which keeps the ellipsis at a fraction of the width at every width, such as `ratio(1 / 3)` for after the first third.
+- `fileName()` helper, to keep a file's extension, optionally with a few characters before it.
+- `otherwise` option for the helpers that take a delimiter, which sets how text without the delimiter is split, such as `tail("/", { otherwise: tail(6) })`. Without it, that text is truncated at its end.
 
 [Unreleased]: https://github.com/finn-vgtl/svelte-middle-ellipsis/commits/main

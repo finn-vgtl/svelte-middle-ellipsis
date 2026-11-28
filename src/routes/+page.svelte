@@ -1,9 +1,11 @@
 <script lang="ts">
 	import {
-		afterLast,
 		fileName,
+		head,
 		MiddleEllipsis,
+		ratio,
 		type SplitFunction,
+		tail,
 	} from "#lib";
 
 	import CodeBlock from "../site/CodeBlock.svelte";
@@ -18,32 +20,56 @@
 	const description =
 		"Middle ellipsis for Svelte 5. Truncates text in the middle with plain CSS, keeps the end visible, and puts the ellipsis right up against it.";
 
-	/** The playground's `split` choices, each with a text that shows it off. */
-	const presets: { label: string; split?: SplitFunction; sample: string }[] = [
+	const PATH = "src/routes/settings/notifications/+page.svelte";
+
+	/**
+	 * The playground's `split` choices, each with a text that shows it off. Those that take a count
+	 * get it from the slider.
+	 */
+	const presets: {
+		label: (count: number) => string;
+		split: (count: number) => SplitFunction;
+		counted?: boolean;
+		sample: string;
+	}[] = [
 		{
-			label: "none (endChars)",
+			label: (count) => `tail(${count})`,
+			split: (count) => tail(count),
+			counted: true,
 			sample: "quarterly-report-final-version-2.pdf",
 		},
 		{
-			label: "fileName({ before: 2 })",
-			split: fileName({ before: 2 }),
+			label: () => 'tail("/")',
+			split: () => tail("/"),
+			sample: PATH,
+		},
+		{
+			label: () => "fileName({ before: 2 })",
+			split: () => fileName({ before: 2 }),
 			sample: "quarterly-report-final-version-2.pdf",
 		},
 		{
-			label: 'afterLast("/")',
-			split: afterLast("/"),
-			sample: "src/routes/settings/notifications/+page.svelte",
+			label: (count) => `head(${count})`,
+			split: (count) => head(count),
+			counted: true,
+			sample: PATH,
 		},
 		{
-			label: "() => ({ head: 4 })",
-			split: () => ({ head: 4 }),
-			sample: "src/routes/settings/notifications/+page.svelte",
+			label: () => 'head("-")',
+			split: () => head("-"),
+			sample: "INV-2026-000417-EXAMPLE-CORP",
+		},
+		{
+			label: () => "ratio(1 / 3)",
+			split: () => ratio(1 / 3),
+			sample:
+				"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
 		},
 	];
 
 	let text = $state(presets[0].sample);
 	let width = $state(220);
-	let endChars = $state(8);
+	let count = $state(8);
 	let preset = $state(0);
 	let truncated = $state(false);
 
@@ -71,16 +97,10 @@
 			body: "The text to display, on a single line with whitespace preserved. Required.",
 		},
 		{
-			name: "endChars",
-			type: "number",
-			fallback: "6",
-			body: "Characters that stay visible at the end. Emoji and flags count as one. 0 truncates at the end.",
-		},
-		{
 			name: "split",
-			type: "(text) => number | { head, end }",
-			fallback: "—",
-			body: "Picks the end, or a head that stays at the beginning, from the text. Returns UTF-16 offsets. Takes precedence over endChars, which applies when it returns no valid end.",
+			type: "(text) => number | { head, end, ratio }",
+			fallback: "tail(6)",
+			body: "Decides what stays visible: the end, a head at the beginning, or where the ellipsis settles. Use the head, tail, ratio and fileName helpers, or your own function returning UTF-16 offsets.",
 		},
 		{
 			name: "showTitle",
@@ -117,7 +137,7 @@
 		<h2 id="playground-title" class="visually-hidden">Playground</h2>
 		<div class="stage">
 			<div class="box" style:width="{width}px">
-				<MiddleEllipsis {text} {endChars} split={presets[preset].split} bind:truncated />
+				<MiddleEllipsis {text} split={presets[preset].split(count)} bind:truncated />
 			</div>
 		</div>
 		<div class="controls">
@@ -130,8 +150,14 @@
 				<input type="range" min="40" max="480" bind:value={width} />
 			</label>
 			<label class="field">
-				<span>endChars <output>{endChars}</output></span>
-				<input type="range" min="0" max="20" bind:value={endChars} />
+				<span>Count <output>{count}</output></span>
+				<input
+					type="range"
+					min="0"
+					max="20"
+					disabled={!presets[preset].counted}
+					bind:value={count}
+				/>
 			</label>
 			<label class="field">
 				<span>split</span>
@@ -139,8 +165,8 @@
 					value={preset}
 					onchange={(event) => choosePreset(Number(event.currentTarget.value))}
 				>
-					{#each presets as { label }, index (label)}
-						<option value={index}>{label}</option>
+					{#each presets as { label }, index (index)}
+						<option value={index}>{label(count)}</option>
 					{/each}
 				</select>
 			</label>
@@ -178,9 +204,9 @@
 			</figure>
 			<figure>
 				<figcaption>MiddleEllipsis</figcaption>
-				<div class="row"><MiddleEllipsis text="report-v2.pdf" endChars={4} /></div>
+				<div class="row"><MiddleEllipsis text="report-v2.pdf" split={tail(4)} /></div>
 				<div class="row">
-					<MiddleEllipsis text="quarterly-report-final-version-2.pdf" endChars={5} />
+					<MiddleEllipsis text="quarterly-report-final-version-2.pdf" split={tail(5)} />
 				</div>
 			</figure>
 		</div>
@@ -191,7 +217,7 @@
 		<p>Resize the window: every name keeps its extension.</p>
 		<ul class="files">
 			{#each files as file (file)}
-				<li><MiddleEllipsis text={file} endChars={8} /></li>
+				<li><MiddleEllipsis text={file} split={tail(8)} /></li>
 			{/each}
 		</ul>
 	</section>
@@ -219,8 +245,8 @@
 				selects all of it, and copying gives exactly the full text.
 			</li>
 			<li>
-				<strong>Characters</strong> — <code>endChars</code> counts grapheme clusters, so an emoji,
-				a flag or a letter with an accent is never cut in half.
+				<strong>Characters</strong> — <code>head</code> and <code>tail</code> count grapheme
+				clusters, so an emoji, a flag or a letter with an accent is never cut in half.
 			</li>
 			<li>
 				<strong>Direction</strong> — <code>dir="auto"</code> by default, so right-to-left text keeps
@@ -237,16 +263,17 @@
 	<section aria-labelledby="split-title">
 		<h2 id="split-title">Choosing what stays visible</h2>
 		<p>
-			Pass <code>split</code> to pick the end from the text itself, such as everything after the
-			last <code>/</code>, or a head that stays at the beginning. Without a head, the middle goes
-			first and the end last. With a head, everything after it is cut at its beginning until the
-			ellipsis is in the middle, and from then on it stays there.
+			Pass <code>split</code> to pick what stays visible. <code>tail</code> keeps the end: a
+			number of characters, or everything from the last delimiter on. The middle goes first and
+			the end last. <code>head</code> keeps the beginning instead: everything after it goes first, then
+			the head is cut at its end.
+			<code>ratio</code> keeps the ellipsis at a fraction of the width.
 		</p>
 		<ul class="files narrow">
 			<li>
 				<MiddleEllipsis
 					text="src/routes/settings/notifications/+page.svelte"
-					split={afterLast("/")}
+					split={tail("/")}
 				/>
 			</li>
 			<li>
@@ -258,7 +285,7 @@
 			<li>
 				<MiddleEllipsis
 					text="INV-2026-000417-EXAMPLE-CORP"
-					split={(text) => ({ head: text.indexOf("-") + 1 })}
+					split={head("-")}
 				/>
 			</li>
 		</ul>

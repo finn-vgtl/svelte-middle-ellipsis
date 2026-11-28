@@ -3,12 +3,18 @@
 	Truncates text in the middle and keeps the end visible, with the ellipsis right up against it.
 
 	```svelte
-	<MiddleEllipsis text="quarterly-report-final-v2.pdf" endChars={8} />
+	<MiddleEllipsis text="quarterly-report-final-v2.pdf" split={tail(8)} />
 	```
 
 	Give it a constrained width through its container or `style="max-width: …"`. See
 	https://github.com/finn-vgtl/svelte-middle-ellipsis for all props.
 -->
+<script lang="ts" module>
+	import { tail } from "./split";
+
+	const defaultSplit = tail(6);
+</script>
+
 <script lang="ts">
 	import { type CutText, cutText, ELLIPSIS } from "./cutText";
 	import { splitText } from "./split";
@@ -16,8 +22,7 @@
 
 	let {
 		text,
-		endChars = 6,
-		split,
+		split = defaultSplit,
 		showTitle = true,
 		truncated = $bindable(false),
 		title,
@@ -25,7 +30,7 @@
 		...rest
 	}: MiddleEllipsisProps = $props();
 
-	const parts = $derived(splitText(text, endChars, split));
+	const parts = $derived(splitText(text, split));
 
 	let textElement = $state<HTMLSpanElement>();
 	let probeElement = $state<HTMLSpanElement>();
