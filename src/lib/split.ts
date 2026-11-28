@@ -79,8 +79,8 @@ function toOffset(text: string, index: number): number {
  * not kept. A missing, negative or non-finite end means no end, so the text is truncated at its
  * end; an invalid head or ratio is ignored.
  *
- * When the end leaves nothing before it, all of the text goes into the start, so text that is
- * short enough still gets an ellipsis at the end instead of overflowing.
+ * An end at `0` keeps all of the text as the end, so text no longer than what a split keeps still
+ * keeps its end: when it doesn't fit, it loses its beginning and the ellipsis stays in front.
  */
 function splitText(text: string, split: SplitFunction): SplitText {
 	const result = split(text);
@@ -104,7 +104,6 @@ function splitText(text: string, split: SplitFunction): SplitText {
 	if (ratio !== undefined) return { head: "", start: text, end: "", ratio };
 
 	const end = isIndex(indices.end) ? toOffset(text, indices.end) : text.length;
-	if (end === 0) return { head: "", start: text, end: "" };
 	return { head: "", start: text.slice(0, end), end: text.slice(end) };
 }
 

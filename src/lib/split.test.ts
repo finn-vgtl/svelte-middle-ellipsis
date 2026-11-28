@@ -26,8 +26,8 @@ describe("splitText", () => {
 		);
 	});
 
-	it("puts all of the text into the start when the end begins at 0", () => {
-		expect(splitText("abc", () => 0)).toEqual(parts("abc"));
+	it("keeps all of the text as the end when the end begins at 0", () => {
+		expect(splitText("abc", () => 0)).toEqual(parts("", "abc"));
 	});
 
 	it("takes a head, which keeps no end and is kept as long as it fits", () => {
@@ -94,9 +94,9 @@ describe("tail", () => {
 			);
 		});
 
-		it("puts text that is no longer than the end into the start", () => {
-			expect(splitText("a.pdf", tail(6))).toEqual(parts("a.pdf"));
-			expect(splitText("ab.pdf", tail(6))).toEqual(parts("ab.pdf"));
+		it("keeps text that is no longer than the end as the end", () => {
+			expect(splitText("a.pdf", tail(6))).toEqual(parts("", "a.pdf"));
+			expect(splitText("ab.pdf", tail(6))).toEqual(parts("", "ab.pdf"));
 		});
 
 		it("has no end with 0, a negative or a non-finite count", () => {
@@ -131,7 +131,7 @@ describe("tail", () => {
 				"v2.pdf",
 			);
 			expect(splitText("ab.pdf", tail(".", { before: 9 }))).toEqual(
-				parts("ab.pdf"),
+				parts("", "ab.pdf"),
 			);
 		});
 
