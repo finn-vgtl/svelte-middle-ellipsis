@@ -11,8 +11,8 @@ const mount = async (props: MiddleEllipsisProps) => {
 		props: { style: "font: 16px monospace", ...props },
 	});
 	const host = screen.container.firstElementChild as HTMLElement;
-	const part = (name: "text" | "start" | "end") =>
-		host.querySelector(`:scope > .${name}`) as HTMLElement | null;
+	const part = (name: "text" | "head" | "start" | "end") =>
+		host.querySelector(`.${name}`) as HTMLElement | null;
 	return { ...screen, host, part };
 };
 
@@ -149,6 +149,62 @@ describe("MiddleEllipsis", () => {
 			document.body.append(space);
 			expect(rect(start).width).toBeCloseTo(rect(space).width, 1);
 			space.remove();
+		});
+	});
+
+	describe("head", () => {
+		const split = () => ({ head: 9, end: TEXT.length - 6 });
+
+		it("keeps the head whole while the start shrinks", async () => {
+			const { part } = await mount({
+				text: TEXT,
+				split,
+				style: "font: 16px monospace; max-width: 200px",
+			});
+			const head = part("head") as HTMLElement;
+			const start = part("start") as HTMLElement;
+			expect(head.textContent).toBe("quarterly");
+			expect(head.scrollWidth).toBeLessThanOrEqual(head.clientWidth);
+			expect(start.scrollWidth).toBeGreaterThan(start.clientWidth);
+			expect(part("end")?.textContent).toBe("-2.pdf");
+		});
+
+		it("truncates the head once the start is gone, before the end", async () => {
+			const { host, part } = await mount({
+				text: TEXT,
+				split,
+				style: "font: 16px monospace; max-width: 100px",
+			});
+			const head = part("head") as HTMLElement;
+			const end = part("end") as HTMLElement;
+			expect(rect(part("start") as HTMLElement).width).toBe(0);
+			expect(head.scrollWidth).toBeGreaterThan(head.clientWidth);
+			expect(end.scrollWidth).toBeLessThanOrEqual(end.clientWidth);
+			expect(rect(end).right).toBeLessThanOrEqual(rect(host).right + 0.5);
+			await vi.waitFor(() => expect(host.title).toBe(TEXT));
+		});
+
+		it("moves the end up to the head's ellipsis", async () => {
+			const { host, part } = await mount({ text: TEXT, split });
+			const head = part("head") as HTMLElement;
+			const end = part("end") as HTMLElement;
+			const character = rect(end).width / 6;
+			// The ellipsis, three whole characters and half of the next.
+			host.style.maxWidth = `${rect(end).width + 4.5 * character}px`;
+
+			await vi.waitFor(() =>
+				expect(rect(end).left).toBeCloseTo(rect(head).right - character / 2, 0),
+			);
+		});
+
+		it("hides the head from screen readers", async () => {
+			const { part } = await mount({ text: TEXT, split });
+			expect(part("head")?.getAttribute("aria-hidden")).toBe("true");
+		});
+
+		it("is left out without a head", async () => {
+			const { part } = await mount({ text: TEXT });
+			expect(part("head")).toBeNull();
 		});
 	});
 

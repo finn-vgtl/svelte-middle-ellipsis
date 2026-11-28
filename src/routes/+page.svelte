@@ -1,10 +1,14 @@
 <script lang="ts">
-	import { MiddleEllipsis } from "#lib";
+	import { afterLast, fileName, MiddleEllipsis } from "#lib";
 
 	import CodeBlock from "../site/CodeBlock.svelte";
 	import InstallCommand from "../site/InstallCommand.svelte";
 	import { SITE_NAME } from "../site/site";
-	import { QUICK_START, TRUNCATED_EXAMPLE } from "../site/snippets";
+	import {
+		QUICK_START,
+		SPLIT_EXAMPLE,
+		TRUNCATED_EXAMPLE,
+	} from "../site/snippets";
 
 	const description =
 		"Middle ellipsis for Svelte 5. Truncates text in the middle with plain CSS, keeps the end visible, and puts the ellipsis right up against it.";
@@ -35,6 +39,12 @@
 			type: "number",
 			fallback: "6",
 			body: "Characters that stay visible at the end. Emoji and flags count as one. 0 truncates at the end.",
+		},
+		{
+			name: "split",
+			type: "(text) => number | { head, end }",
+			fallback: "—",
+			body: "Picks the end, and optionally a head that stays visible at the beginning, from the text. Returns UTF-16 offsets. Takes precedence over endChars, which applies when it returns no valid end.",
 		},
 		{
 			name: "showTitle",
@@ -137,6 +147,36 @@
 				<li><MiddleEllipsis text={file} endChars={8} /></li>
 			{/each}
 		</ul>
+	</section>
+
+	<section aria-labelledby="split-title">
+		<h2 id="split-title">Choosing what stays visible</h2>
+		<p>
+			Pass <code>split</code> to pick the end from the text itself, such as everything after the
+			last <code>/</code>, and optionally a head that stays visible at the beginning. When space
+			runs out, the middle goes first, then the head, and the end last.
+		</p>
+		<ul class="files">
+			<li>
+				<MiddleEllipsis
+					text="src/routes/settings/notifications/+page.svelte"
+					split={afterLast("/", { head: 4 })}
+				/>
+			</li>
+			<li>
+				<MiddleEllipsis
+					text="quarterly-report-final-version-2.pdf"
+					split={fileName({ before: 2 })}
+				/>
+			</li>
+			<li>
+				<MiddleEllipsis
+					text="INV-2026-000417-EXAMPLE-CORP"
+					split={(text) => ({ head: text.indexOf("-") + 1, end: text.length - 4 })}
+				/>
+			</li>
+		</ul>
+		<CodeBlock code={SPLIT_EXAMPLE} title="Split.svelte" />
 	</section>
 
 	<section id="usage" aria-labelledby="usage-title">

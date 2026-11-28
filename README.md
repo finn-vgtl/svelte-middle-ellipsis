@@ -32,6 +32,7 @@ Requires Svelte `^5.7.0`.
 
 The component is an inline flex box with `max-width: 100%`. Constrain its container, or give it a `max-width` of its own, and it truncates when the text runs out of room. Font, size and colour are inherited.
 
+- **Split** — `split` picks what stays visible from the text itself. It returns the UTF-16 offset where the end begins, or `{ head, end }` to also keep a head at the beginning. When space runs out, the middle goes first, then the head, and the end last. An offset inside a character moves to its beginning. A missing, negative or non-finite end falls back to `endChars`, so `(text) => text.lastIndexOf("/")` works for text without a `/`.
 - **Tooltip** — while the text is truncated, the full text is shown in the native tooltip. Set `showTitle={false}` and read `bind:truncated` to show your own.
 - **Accessibility** — screen readers read the full text once, as one word. The visible parts are hidden from them; copying a selection still copies the full text.
 - **Characters** — `endChars` counts grapheme clusters, so an emoji, a flag or a letter with an accent is never cut in half.
@@ -42,14 +43,36 @@ The component is an inline flex box with `max-width: 100%`. Constrain its contai
 
 ## Props
 
-| Prop        | Type      | Default | Description                                                                                      |
-| ----------- | --------- | ------- | ------------------------------------------------------------------------------------------------ |
-| `text`      | `string`  | —       | The text to display, on a single line with whitespace preserved. Required.                       |
-| `endChars`  | `number`  | `6`     | Characters that stay visible at the end. Emoji and flags count as one. `0` truncates at the end. |
-| `showTitle` | `boolean` | `true`  | Shows the full text in the native tooltip while truncated. A `title` you pass wins.              |
-| `truncated` | `boolean` | `false` | Bindable, read-only. Whether the text is currently truncated.                                    |
+| Prop        | Type            | Default | Description                                                                                       |
+| ----------- | --------------- | ------- | ------------------------------------------------------------------------------------------------- |
+| `text`      | `string`        | —       | The text to display, on a single line with whitespace preserved. Required.                        |
+| `endChars`  | `number`        | `6`     | Characters that stay visible at the end. Emoji and flags count as one. `0` truncates at the end.  |
+| `split`     | `SplitFunction` | —       | Picks the end, and optionally a head, from the text. Takes precedence over `endChars`. See below. |
+| `showTitle` | `boolean`       | `true`  | Shows the full text in the native tooltip while truncated. A `title` you pass wins.               |
+| `truncated` | `boolean`       | `false` | Bindable, read-only. Whether the text is currently truncated.                                     |
 
-All other attributes (`class`, `style`, `id`, `data-*`, event handlers) are forwarded to the host `<span>`. Prop types are exported as `MiddleEllipsisProps`.
+All other attributes (`class`, `style`, `id`, `data-*`, event handlers) are forwarded to the host `<span>`. Prop types are exported as `MiddleEllipsisProps`, `SplitFunction` and `SplitIndices`.
+
+## Split helpers
+
+```svelte
+<script lang="ts">
+	import { afterLast, fileName, MiddleEllipsis } from "svelte-middle-ellipsis";
+</script>
+
+<!-- "quarterly-rep…v2.pdf": the extension and two characters before it -->
+<MiddleEllipsis text={file} split={fileName({ before: 2 })} />
+
+<!-- "src/…/+page.svelte": the file name, and the first four characters -->
+<MiddleEllipsis text={path} split={afterLast("/", { head: 4 })} />
+
+<!-- Your own rule: the prefix up to the first "-" and the last four characters -->
+<MiddleEllipsis text={id} split={(text) => ({ head: text.indexOf("-") + 1, end: text.length - 4 })} />
+```
+
+- `afterLast(delimiter, options)` keeps everything from the last `delimiter` on, the delimiter included.
+- `fileName(options)` keeps the extension, from the last `.` of the file name. It looks past `/` and `\` in paths, keeps only the last extension of `backup.tar.gz`, and treats `.bashrc` as a name without one.
+- Both take `before`, characters before the delimiter or extension that stay visible too, and `head`, characters at the beginning that stay visible. Both count user-perceived characters. Without a delimiter or extension, `endChars` applies.
 
 ## Development
 
