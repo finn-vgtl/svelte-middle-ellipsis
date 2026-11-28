@@ -33,7 +33,7 @@ Requires Svelte `^5.7.0`.
 The component is an inline flex box with `max-width: 100%`. Constrain its container, or give it a `max-width` of its own, and it truncates when the text runs out of room. Font, size and colour are inherited.
 
 - **Split** — `split` decides what stays visible: the last six characters by default. See [Split helpers](#split-helpers).
-- **Tooltip** — while the text is truncated, the full text is shown in the native tooltip. Set `showTitle={false}` and read `bind:truncated` to show your own.
+- **Tooltip** — while the text is truncated, the full text is shown in the native tooltip. Bring your own with a tooltip [attachment](#attachments) that reads `title`, or set `showTitle={false}` and read `bind:truncated`.
 - **Accessibility** — screen readers read the full text once, as one word. The drawn text is hidden from them.
 - **Selection** — truncated or not, the text is selected as a whole: dragging over any of it selects all of it, and copying gives exactly the full text.
 - **Characters** — `head` and `tail` count grapheme clusters, so an emoji, a flag or a letter with an accent is never cut in half.
@@ -50,7 +50,7 @@ The component is an inline flex box with `max-width: 100%`. Constrain its contai
 | `showTitle` | `boolean`       | `true`    | Shows the full text in the native tooltip while truncated. A `title` you pass wins. |
 | `truncated` | `boolean`       | `false`   | Bindable, read-only. Whether the text is currently truncated.                       |
 
-All other attributes (`class`, `style`, `id`, `data-*`, event handlers) are forwarded to the host `<span>`. Prop types are exported as `MiddleEllipsisProps`, `SplitFunction` and `SplitIndices`, and the helpers' options as `HeadOptions` and `TailOptions`.
+All other attributes (`class`, `style`, `id`, `data-*`, event handlers) and [attachments](#attachments) are forwarded to the host `<span>`. Prop types are exported as `MiddleEllipsisProps`, `SplitFunction` and `SplitIndices`, and the helpers' options as `HeadOptions` and `TailOptions`.
 
 ## Split helpers
 
@@ -90,6 +90,23 @@ All other attributes (`class`, `style`, `id`, `data-*`, event handlers) are forw
 ```svelte
 <MiddleEllipsis text={id} split={(text) => ({ head: text.indexOf(":") + 1, ratio: 0.4 })} />
 ```
+
+## Attachments
+
+Attachments (`{@attach}`, Svelte 5.29 or later) are forwarded to the host `<span>`, so tooltip, popover and observer attachments work on the component as on any element.
+
+That makes the tooltip bring-your-own: while the text is truncated, the component sets `title` to the full text, and a tooltip attachment that reads `title` shows it in its own style. To keep the browser from showing its native tooltip as well, the attachment takes the `title` off while the element is hovered and puts it back afterwards:
+
+```svelte
+<script lang="ts">
+	import { MiddleEllipsis, tail } from "svelte-middle-ellipsis";
+	import { tooltip } from "./tooltip";
+</script>
+
+<MiddleEllipsis text={file} split={tail(8)} {@attach tooltip} />
+```
+
+The [documentation](https://middle-ellipsis.finn-vgtl.dev/#attachments) has a complete `tooltip` attachment to start from.
 
 ## Development
 

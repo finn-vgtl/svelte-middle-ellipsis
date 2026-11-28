@@ -10,12 +10,16 @@
 
 	import CodeBlock from "../site/CodeBlock.svelte";
 	import InstallCommand from "../site/InstallCommand.svelte";
+	import Resizable from "../site/Resizable.svelte";
 	import { SITE_NAME } from "../site/site";
 	import {
+		ATTACHMENT_EXAMPLE,
 		QUICK_START,
 		SPLIT_EXAMPLE,
 		TRUNCATED_EXAMPLE,
 	} from "../site/snippets";
+	import { tooltip } from "../site/tooltip";
+	import TOOLTIP_SOURCE from "../site/tooltip.ts?raw";
 
 	const description =
 		"Middle ellipsis for Svelte 5. Truncates text in the middle with plain CSS, keeps the end visible, and puts the ellipsis right up against it.";
@@ -89,6 +93,104 @@
 		"🎉 launch-party-photos 🇩🇪.zip",
 	];
 
+	type Option = { name: string; type: string; fallback: string; body: string };
+
+	const otherwise: Option = {
+		name: "otherwise",
+		type: "SplitFunction",
+		fallback: "—",
+		body: "The split for text without an extension, such as `tail(6)`. Without it, that text is truncated at its end.",
+	};
+
+	/** The split helpers, each with its signatures and options. */
+	const helpers: {
+		id: string;
+		signatures: string[];
+		body: string;
+		example: string;
+		options: Option[];
+	}[] = [
+		{
+			id: "tail",
+			signatures: ["tail(count)", "tail(delimiter, options?)"],
+			body: "Keeps the end visible: the last `count` characters, or everything from the last `delimiter` on, the delimiter included. The middle goes first, then the end, so the ellipsis sits right before the end. `tail(0)` truncates at the end. When the end and the ellipsis alone are wider than the space, the end loses its beginning, so the ellipsis stays in front of it.",
+			example: 'tail("/") → src/routes/…/+page.svelte',
+			options: [
+				{
+					name: "before",
+					type: "number",
+					fallback: "0",
+					body: "Characters before the delimiter that stay visible too. Only with a delimiter.",
+				},
+				{
+					...otherwise,
+					body: "The split for text without the delimiter, such as `tail(6)`. Only with a delimiter. Without it, that text is truncated at its end.",
+				},
+			],
+		},
+		{
+			id: "fileName",
+			signatures: ["fileName(options?)"],
+			body: "Keeps the extension, from the last `.` of the file name. Looks past `/` and `\\` in paths, keeps only the last extension of `backup.tar.gz`, and treats `.bashrc` as a name without one.",
+			example: "fileName({ before: 2 }) → quarterly-rep…v2.pdf",
+			options: [
+				{
+					name: "before",
+					type: "number",
+					fallback: "0",
+					body: "Characters of the name before the extension that stay visible too. Never reaches into the folders of a path.",
+				},
+				otherwise,
+			],
+		},
+		{
+			id: "head",
+			signatures: ["head(count, options?)", "head(delimiter, options?)"],
+			body: "Keeps the beginning visible: the first `count` characters, or everything up to and including the first `delimiter`. Everything after the head is cut at its beginning, so the ellipsis sits right after the head. Once nothing else is left, the head is cut at its end, like plain `text-overflow: ellipsis`.",
+			example: 'head("-") → INV-…EXAMPLE-CORP',
+			options: [
+				{
+					name: "ratio",
+					type: "number",
+					fallback: "1",
+					body: "Where the ellipsis settles once the head takes up that much of the width, as a fraction from the start, so both sides shrink from then on. Use it when many texts share the head, as paths in one folder do, so they don't all narrow to the same `src/…`.",
+				},
+				{
+					...otherwise,
+					body: "The split for text without the delimiter. Only with a delimiter. Without it, that text is truncated at its end.",
+				},
+			],
+		},
+		{
+			id: "ratio",
+			signatures: ["ratio(fraction)"],
+			body: "Keeps the ellipsis at `fraction` of the width, from the start of the text, at every width: `0.5` in the middle, `1 / 3` after the first third. Both sides shrink as the space narrows. Clamped to `0`–`1`.",
+			example: "ratio(1 / 3) → sha256:9f86d0…b0f00a08",
+			options: [],
+		},
+	];
+
+	const indices: Option[] = [
+		{
+			name: "end",
+			type: "number",
+			fallback: "—",
+			body: "Where the end begins. Everything from here on stays visible. Missing, negative or non-finite means no end, so the text is truncated at its end. Ignored with a head or a ratio.",
+		},
+		{
+			name: "head",
+			type: "number",
+			fallback: "—",
+			body: "Where the head ends. The head stays and everything after it is cut at its beginning. Missing, invalid or zero means no head.",
+		},
+		{
+			name: "ratio",
+			type: "number",
+			fallback: "1 with a head",
+			body: "Where the ellipsis settles, as a fraction of the width from the start, `0`–`1`. With a head, once the head takes up that much; without one, at every width.",
+		},
+	];
+
 	const props = [
 		{
 			name: "text",
@@ -116,6 +218,33 @@
 		},
 	];
 </script>
+
+<!-- Text with `code` in backticks. -->
+{#snippet prose(text: string)}
+	{#each text.split("`") as part, index (index)}{#if index % 2}<code>{part}</code
+			>{:else}{part}{/if}{/each}
+{/snippet}
+
+{#snippet optionTable(rows: Option[], caption: string)}
+	<div class="table-wrap">
+		<table>
+			<caption class="visually-hidden">{caption}</caption>
+			<thead>
+				<tr><th>Option</th><th>Type</th><th>Default</th><th>Description</th></tr>
+			</thead>
+			<tbody>
+				{#each rows as row (row.name)}
+					<tr>
+						<td class="name"><code>{row.name}</code></td>
+						<td class="type"><code>{row.type}</code></td>
+						<td class="fallback" class:none={row.fallback === "—"}><code>{row.fallback}</code></td>
+						<td class="body">{@render prose(row.body)}</td>
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+	</div>
+{/snippet}
 
 <svelte:head>
 	<title>{SITE_NAME} · Middle ellipsis for Svelte 5</title>
@@ -214,12 +343,14 @@
 
 	<section aria-labelledby="files-title">
 		<h2 id="files-title">In a list</h2>
-		<p>Resize the window: every name keeps its extension.</p>
-		<ul class="files">
-			{#each files as file (file)}
-				<li><MiddleEllipsis text={file} split={tail(8)} /></li>
-			{/each}
-		</ul>
+		<p>Drag the handle: every name keeps its extension.</p>
+		<Resizable width={384} label="Resize the list">
+			<ul class="files boxed">
+				{#each files as file (file)}
+					<li><MiddleEllipsis text={file} split={tail(8)} /></li>
+				{/each}
+			</ul>
+		</Resizable>
 	</section>
 
 	<section id="usage" aria-labelledby="usage-title">
@@ -292,6 +423,61 @@
 		<CodeBlock code={SPLIT_EXAMPLE} title="Split.svelte" />
 	</section>
 
+	<section id="helpers" aria-labelledby="helpers-title">
+		<h2 id="helpers-title">Split helpers</h2>
+		<p>
+			Counts are in user-perceived characters, so an emoji or a flag counts as one. A delimiter is
+			found as is, and an empty one counts as missing.
+		</p>
+		{#each helpers as helper (helper.id)}
+			<article class="helper" id="helper-{helper.id}" aria-labelledby="helper-{helper.id}-title">
+				<h3 id="helper-{helper.id}-title">
+					{#each helper.signatures as signature, index (signature)}{#if index > 0}<br />{/if}<code
+							>{signature}</code
+						>{/each}
+				</h3>
+				<p>{@render prose(helper.body)}</p>
+				<p class="example"><code>{helper.example}</code></p>
+				{#if helper.options.length > 0}
+					{@render optionTable(helper.options, `Options of ${helper.id}`)}
+				{/if}
+			</article>
+		{/each}
+		<article class="helper" id="helper-custom" aria-labelledby="helper-custom-title">
+			<h3 id="helper-custom-title">Your own split</h3>
+			<p>
+				<code>split</code> is a function of the text. It returns the UTF-16 offset where the end
+				begins, as string methods like <code>lastIndexOf</code> do, or
+				<code>{"{ head, end, ratio }"}</code>. An offset inside a character moves to its beginning,
+				so <code>(text) =&gt; text.lastIndexOf("/")</code> is a valid split.
+			</p>
+			{@render optionTable(indices, "Fields of the object a split returns")}
+		</article>
+	</section>
+
+	<section id="attachments" aria-labelledby="attachments-title">
+		<h2 id="attachments-title">Attachments</h2>
+		<p>
+			Attachments (<code>{"{@attach}"}</code>, Svelte 5.29 or later) are forwarded to the host
+			<code>&lt;span&gt;</code> along with the other attributes, so tooltip, popover and
+			observer attachments work on the component as on any element.
+		</p>
+		<p>
+			That makes the tooltip bring-your-own: the component sets <code>title</code> to the full
+			text while it is truncated, and a tooltip attachment that reads <code>title</code> shows it
+			in its own style instead. Hover over a truncated name:
+		</p>
+		<Resizable width={256} label="Resize the tooltip example">
+			<ul class="files boxed">
+				{#each files.slice(0, 3) as file (file)}
+					<li><MiddleEllipsis text={file} split={tail(8)} {@attach tooltip} /></li>
+				{/each}
+			</ul>
+		</Resizable>
+		<CodeBlock code={ATTACHMENT_EXAMPLE} title="FileList.svelte" />
+		<CodeBlock code={TOOLTIP_SOURCE} title="tooltip.ts" lang="ts" maxHeight="24rem" />
+	</section>
+
 	<section id="props" aria-labelledby="props-title">
 		<h2 id="props-title">Props</h2>
 		<div class="table-wrap">
@@ -313,7 +499,8 @@
 		</div>
 		<p>
 			All other attributes (<code>class</code>, <code>style</code>, <code>id</code>,
-			<code>data-*</code>, event handlers) are forwarded to the host <code>&lt;span&gt;</code>.
+			<code>data-*</code>, event handlers) and <a href="#attachments">attachments</a> are
+			forwarded to the host <code>&lt;span&gt;</code>.
 		</p>
 	</section>
 </main>
@@ -493,6 +680,36 @@
 
 	.files li + li {
 		border-top: 1px solid var(--border);
+	}
+
+	/* Inside a resizable box, which draws the border and sets the width. */
+	.files.boxed {
+		border: 0;
+		max-width: none;
+	}
+
+	.helper + .helper {
+		margin-top: 2rem;
+	}
+
+	h3 {
+		margin: 0 0 0.5rem;
+		font-size: 1rem;
+		line-height: 1.8;
+	}
+
+	.helper > p {
+		color: var(--text-muted);
+		margin: 0 0 0.75rem;
+	}
+
+	.helper > .example {
+		color: var(--text);
+	}
+
+	section > :global(.resizable) + :global(.code-block),
+	:global(.code-block) + :global(.code-block) {
+		margin-top: 1.5rem;
 	}
 
 	/* Narrow enough that the split examples truncate on any screen. */

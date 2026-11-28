@@ -57,5 +57,26 @@ const SPLIT_EXAMPLE = `<script lang="ts">
 <!-- The ellipsis after the first third, at every width -->
 <MiddleEllipsis text={hash} split={ratio(1 / 3)} />`;
 
+const ATTACHMENT_EXAMPLE = `<script lang="ts">
+	import { MiddleEllipsis, tail } from "svelte-middle-ellipsis";
+	import { tooltip } from "./tooltip";
+
+	let { files }: { files: string[] } = $props();
+</script>
+
+<ul>
+	{#each files as file (file)}
+		<li>
+			<MiddleEllipsis text={file} split={tail(8)} {@attach tooltip} />
+		</li>
+	{/each}
+</ul>`;
+
 export type { PackageManager };
-export { INSTALL_COMMANDS, QUICK_START, SPLIT_EXAMPLE, TRUNCATED_EXAMPLE };
+export {
+	ATTACHMENT_EXAMPLE,
+	INSTALL_COMMANDS,
+	QUICK_START,
+	SPLIT_EXAMPLE,
+	TRUNCATED_EXAMPLE,
+};
