@@ -1,0 +1,414 @@
+<script lang="ts">
+	import { MiddleEllipsis } from "#lib";
+
+	import CodeBlock from "../site/CodeBlock.svelte";
+	import InstallCommand from "../site/InstallCommand.svelte";
+	import { SITE_NAME } from "../site/site";
+	import { QUICK_START, TRUNCATED_EXAMPLE } from "../site/snippets";
+
+	const description =
+		"Middle ellipsis for Svelte 5. Truncates text in the middle with plain CSS, keeps the end visible, and puts the ellipsis right up against it.";
+
+	let text = $state("quarterly-report-final-version-2.pdf");
+	let width = $state(220);
+	let endChars = $state(8);
+	let truncated = $state(false);
+
+	const files = [
+		"IMG_20261114_183522_HDR.jpg",
+		"Invoice 2026-0417 — Example Corp.pdf",
+		"node_modules/.pnpm/@sveltejs+kit@3.0.0/index.js",
+		"notes.md",
+		"Präsentation Quartalsbericht Q3 (überarbeitet).key",
+		"🎉 launch-party-photos 🇩🇪.zip",
+	];
+
+	const props = [
+		{
+			name: "text",
+			type: "string",
+			fallback: "—",
+			body: "The text to display, on a single line with whitespace preserved. Required.",
+		},
+		{
+			name: "endChars",
+			type: "number",
+			fallback: "6",
+			body: "Characters that stay visible at the end. Emoji and flags count as one. 0 truncates at the end.",
+		},
+		{
+			name: "showTitle",
+			type: "boolean",
+			fallback: "true",
+			body: "Shows the full text in the native tooltip while truncated. A title you pass wins.",
+		},
+		{
+			name: "truncated",
+			type: "boolean",
+			fallback: "false",
+			body: "Bindable, read-only. Whether the text is currently truncated.",
+		},
+	];
+</script>
+
+<svelte:head>
+	<title>{SITE_NAME} · Middle ellipsis for Svelte 5</title>
+	<meta name="description" content={description} />
+</svelte:head>
+
+<main class="container">
+	<section class="hero">
+		<h1>Middle ellipsis for Svelte</h1>
+		<p class="lead">
+			Truncates long text in the middle and keeps the end in view, so file names keep their
+			extension and IDs keep their last digits. The ellipsis sits right against the end, at any
+			width.
+		</p>
+		<InstallCommand />
+	</section>
+
+	<section class="playground" aria-labelledby="playground-title">
+		<h2 id="playground-title" class="visually-hidden">Playground</h2>
+		<div class="stage">
+			<div class="box" style:width="{width}px">
+				<MiddleEllipsis {text} {endChars} bind:truncated />
+			</div>
+		</div>
+		<div class="controls">
+			<label class="field wide">
+				<span>Text</span>
+				<input type="text" bind:value={text} />
+			</label>
+			<label class="field">
+				<span>Width <output>{width}px</output></span>
+				<input type="range" min="40" max="480" bind:value={width} />
+			</label>
+			<label class="field">
+				<span>endChars <output>{endChars}</output></span>
+				<input type="range" min="0" max="20" bind:value={endChars} />
+			</label>
+			<p class="status" aria-live="polite">{truncated ? "Truncated" : "Fits"}</p>
+		</div>
+	</section>
+
+	<section aria-labelledby="compare-title">
+		<h2 id="compare-title">No gap before the end</h2>
+		<p>
+			The usual recipe puts the start in a flex item with <code>flex: 1</code> and
+			<code>text-overflow: ellipsis</code>. It leaves a gap in two places. When the text fits, the
+			start keeps growing and pushes the end away. When it doesn't, the ellipsis follows the last
+			character that fits and the rest of the box stays empty, up to almost a character wide.
+		</p>
+		<p>
+			Here, the start only takes the width its text needs, and the end is moved over by however
+			much space the ellipsis left.
+		</p>
+		<div class="compare">
+			<figure>
+				<figcaption>Common <code>flex: 1</code> recipe</figcaption>
+				<div class="row">
+					<span class="naive"
+						><span class="naive-start">report-v2</span><span class="naive-end">.pdf</span></span
+					>
+				</div>
+				<div class="row">
+					<span class="naive"
+						><span class="naive-start">quarterly-report-final-version-</span><span
+							class="naive-end">2.pdf</span
+						></span
+					>
+				</div>
+			</figure>
+			<figure>
+				<figcaption>MiddleEllipsis</figcaption>
+				<div class="row"><MiddleEllipsis text="report-v2.pdf" endChars={4} /></div>
+				<div class="row">
+					<MiddleEllipsis text="quarterly-report-final-version-2.pdf" endChars={5} />
+				</div>
+			</figure>
+		</div>
+	</section>
+
+	<section aria-labelledby="files-title">
+		<h2 id="files-title">In a list</h2>
+		<p>Resize the window: every name keeps its extension.</p>
+		<ul class="files">
+			{#each files as file (file)}
+				<li><MiddleEllipsis text={file} endChars={8} /></li>
+			{/each}
+		</ul>
+	</section>
+
+	<section id="usage" aria-labelledby="usage-title">
+		<h2 id="usage-title">Usage</h2>
+		<p>
+			The component is an inline flex box with <code>max-width: 100%</code>. Constrain its
+			container, or give it a <code>max-width</code> of its own, and it truncates when the text
+			runs out of room. Font, size and colour are inherited.
+		</p>
+		<CodeBlock code={QUICK_START} title="FileName.svelte" />
+		<p>
+			While the text is truncated, the full text is shown in the native tooltip. Turn that off and
+			read <code>truncated</code> to do something else:
+		</p>
+		<CodeBlock code={TRUNCATED_EXAMPLE} title="PathCell.svelte" />
+		<ul class="notes">
+			<li>
+				<strong>Accessibility</strong> — screen readers read the full text once, as one word. The
+				visible parts are hidden from them; copying a selection still copies the full text.
+			</li>
+			<li>
+				<strong>Characters</strong> — <code>endChars</code> counts grapheme clusters, so an emoji,
+				a flag or a letter with an accent is never cut in half.
+			</li>
+			<li>
+				<strong>Direction</strong> — <code>dir="auto"</code> by default, so right-to-left text keeps
+				its end on the left. Pass <code>dir</code> to override it.
+			</li>
+			<li>
+				<strong>SSR</strong> — the split happens during rendering, so the server sends the truncated
+				layout. Closing the gap and <code>truncated</code> wait for the browser.
+			</li>
+		</ul>
+	</section>
+
+	<section id="props" aria-labelledby="props-title">
+		<h2 id="props-title">Props</h2>
+		<div class="table-wrap">
+			<table>
+				<thead>
+					<tr><th>Prop</th><th>Type</th><th>Default</th><th>Description</th></tr>
+				</thead>
+				<tbody>
+					{#each props as prop (prop.name)}
+						<tr>
+							<td><code>{prop.name}</code></td>
+							<td><code>{prop.type}</code></td>
+							<td><code>{prop.fallback}</code></td>
+							<td>{prop.body}</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+		<p>
+			All other attributes (<code>class</code>, <code>style</code>, <code>id</code>,
+			<code>data-*</code>, event handlers) are forwarded to the host <code>&lt;span&gt;</code>.
+		</p>
+	</section>
+</main>
+
+<style>
+	main {
+		padding-block: 3rem 4rem;
+		display: flex;
+		flex-direction: column;
+		gap: 3.5rem;
+		max-width: 52rem;
+	}
+
+	h1 {
+		margin: 0 0 1rem;
+		font-size: clamp(2rem, 6vw, 3rem);
+		line-height: 1.1;
+		letter-spacing: -0.03em;
+	}
+
+	h2 {
+		margin: 0 0 0.75rem;
+		font-size: 1.35rem;
+		letter-spacing: -0.01em;
+	}
+
+	section > p {
+		color: var(--text-muted);
+	}
+
+	.lead {
+		font-size: 1.1rem;
+		margin: 0 0 1.5rem;
+	}
+
+	.playground {
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		overflow: hidden;
+	}
+
+	.stage {
+		display: flex;
+		justify-content: center;
+		padding: 3rem 1rem;
+		background: var(--surface-muted);
+		border-bottom: 1px solid var(--border);
+		overflow: hidden;
+	}
+
+	.box {
+		max-width: 100%;
+		padding: 0.5rem 0.75rem;
+		border: 1px dashed var(--border-strong);
+		border-radius: 6px;
+		background: var(--surface);
+		font-size: 1.1rem;
+	}
+
+	.controls {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+		gap: 1rem 1.5rem;
+		align-items: end;
+		padding: 1.25rem;
+	}
+
+	.field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		font-size: 0.85rem;
+		color: var(--text-muted);
+	}
+
+	.field span {
+		display: flex;
+		justify-content: space-between;
+	}
+
+	.field.wide {
+		grid-column: 1 / -1;
+	}
+
+	.field input[type="text"] {
+		font: inherit;
+		font-size: 0.95rem;
+		padding: 0.45rem 0.6rem;
+		border: 1px solid var(--border);
+		border-radius: 6px;
+		background: var(--surface);
+		color: var(--text);
+	}
+
+	.field input[type="range"] {
+		accent-color: var(--accent);
+	}
+
+	output {
+		font-family: var(--font-mono);
+		color: var(--text);
+	}
+
+	.status {
+		margin: 0;
+		font-size: 0.85rem;
+		font-family: var(--font-mono);
+		color: var(--text);
+	}
+
+	.compare {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+		gap: 1rem;
+	}
+
+	figure {
+		margin: 0;
+		padding: 1rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+
+	figcaption {
+		font-size: 0.85rem;
+		color: var(--text-muted);
+	}
+
+	.row {
+		width: 13rem;
+		max-width: 100%;
+		padding: 0.35rem 0.5rem;
+		border: 1px dashed var(--border-strong);
+		border-radius: 6px;
+	}
+
+	.naive {
+		display: flex;
+		white-space: pre;
+	}
+
+	.naive-start {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.naive-end {
+		flex-shrink: 0;
+	}
+
+	.files {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		max-width: 24rem;
+	}
+
+	.files li {
+		padding: 0.6rem 1rem;
+		font-size: 0.95rem;
+	}
+
+	.files li + li {
+		border-top: 1px solid var(--border);
+	}
+
+	.notes {
+		padding-left: 1.25rem;
+		color: var(--text-muted);
+	}
+
+	.notes li + li {
+		margin-top: 0.5rem;
+	}
+
+	.notes strong {
+		color: var(--text);
+	}
+
+	:global(.code-block) + p {
+		margin-top: 1.5rem;
+	}
+
+	.table-wrap {
+		overflow-x: auto;
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+	}
+
+	table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.9rem;
+	}
+
+	th,
+	td {
+		text-align: left;
+		padding: 0.6rem 0.9rem;
+		vertical-align: top;
+	}
+
+	th {
+		font-weight: 600;
+		background: var(--surface-muted);
+	}
+
+	tbody tr {
+		border-top: 1px solid var(--border);
+	}
+</style>
