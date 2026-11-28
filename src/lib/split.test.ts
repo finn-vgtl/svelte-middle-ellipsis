@@ -1,212 +1,225 @@
 import { describe, expect, it } from "vitest";
 
-import { afterLast, fileName, splitText } from "./split";
+import { fileName, head, ratio, splitText, tail } from "./split";
+
+const parts = (start: string, end = "") => ({ head: "", start, end });
 
 describe("splitText", () => {
-	it("keeps the last characters at the end", () => {
-		expect(splitText("quarterly-report.pdf", 6)).toEqual({
-			head: "",
-			start: "quarterly-repo",
-			end: "rt.pdf",
+	it("takes an offset as where the end begins", () => {
+		expect(splitText("a/b/file.txt", (text) => text.lastIndexOf("/"))).toEqual(
+			parts("a/b", "/file.txt"),
+		);
+	});
+
+	it("has no end for a missing, negative or non-finite end", () => {
+		for (const end of [undefined, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+			expect(splitText("filename.txt", () => ({ end }))).toEqual(
+				parts("filename.txt"),
+			);
+		}
+		expect(splitText("filename.txt", () => -1)).toEqual(parts("filename.txt"));
+	});
+
+	it("has no end when the end is the text's length", () => {
+		expect(splitText("filename.txt", (text) => text.length)).toEqual(
+			parts("filename.txt"),
+		);
+	});
+
+	it("puts all of the text into the start when the end begins at 0", () => {
+		expect(splitText("abc", () => 0)).toEqual(parts("abc"));
+	});
+
+	it("takes a head, which keeps no end and is kept as long as it fits", () => {
+		expect(
+			splitText("IMG_20261128_4021.jpg", () => ({ head: 4, end: 12 })),
+		).toEqual({
+			head: "IMG_",
+			start: "20261128_4021.jpg",
+			end: "",
+			ratio: 1,
 		});
 	});
 
-	it("puts text that is no longer than the end into the start", () => {
-		expect(splitText("a.pdf", 6)).toEqual({
-			head: "",
-			start: "a.pdf",
-			end: "",
+	it("takes a ratio, with or without a head", () => {
+		expect(splitText("abcdef", () => ({ ratio: 0.25 }))).toEqual({
+			...parts("abcdef"),
+			ratio: 0.25,
 		});
-		expect(splitText("ab.pdf", 6)).toEqual({
-			head: "",
-			start: "ab.pdf",
+		expect(splitText("abcdef", () => ({ head: 2, ratio: 0.25 }))).toEqual({
+			head: "ab",
+			start: "cdef",
 			end: "",
+			ratio: 0.25,
 		});
 	});
 
-	it("doesn't split with an end of 0, a negative or a non-finite end", () => {
-		for (const endChars of [0, -3, Number.NaN, Number.POSITIVE_INFINITY]) {
-			expect(splitText("filename.txt", endChars)).toEqual({
-				head: "",
-				start: "filename.txt",
-				end: "",
-			});
+	it("clamps a ratio to 0–1 and ignores a non-finite one", () => {
+		expect(splitText("abc", () => ({ ratio: 2 })).ratio).toBe(1);
+		expect(splitText("abc", () => ({ ratio: -1 })).ratio).toBe(0);
+		expect(splitText("abc", () => ({ ratio: Number.NaN }))).toEqual(
+			parts("abc"),
+		);
+	});
+
+	it("ignores an invalid or zero head", () => {
+		for (const h of [-1, Number.NaN, 0]) {
+			expect(splitText("abcdef", () => ({ head: h, end: 4 }))).toEqual(
+				parts("abcd", "ef"),
+			);
 		}
 	});
 
-	it("rounds a fractional end down", () => {
-		expect(splitText("abcdef", 2.9)).toEqual({
-			head: "",
-			start: "abcd",
-			end: "ef",
-		});
+	it("clamps offsets past the end of the text", () => {
+		expect(splitText("abcdef", () => ({ end: 99 }))).toEqual(parts("abcdef"));
+		expect(splitText("abcdef", () => ({ head: 99 })).head).toBe("abcdef");
 	});
 
-	it("counts emoji, flags and combining marks as one character", () => {
-		expect(splitText("👋🌍😊🐶", 3)).toEqual({
-			head: "",
-			start: "👋",
-			end: "🌍😊🐶",
-		});
-		expect(splitText("trip🇩🇪🇫🇷", 2)).toEqual({
-			head: "",
-			start: "trip",
-			end: "🇩🇪🇫🇷",
-		});
-		expect(splitText("family👨‍👩‍👧", 1)).toEqual({
-			head: "",
-			start: "family",
-			end: "👨‍👩‍👧",
-		});
-		expect(splitText("cafés", 2)).toEqual({
-			head: "",
-			start: "caf",
-			end: "és",
-		});
+	it("moves offsets inside a character to its beginning", () => {
+		// The flag is two code points, four code units, from 4 to 8.
+		expect(splitText("trip🇩🇪x", () => 6)).toEqual(parts("trip", "🇩🇪x"));
+		expect(splitText("trip🇩🇪x", () => ({ head: 6 })).head).toBe("trip");
 	});
 
 	it("handles empty text", () => {
-		expect(splitText("", 6)).toEqual({ head: "", start: "", end: "" });
+		expect(splitText("", tail(6))).toEqual(parts(""));
+	});
+});
+
+describe("tail", () => {
+	describe("with a count", () => {
+		it("keeps the last characters", () => {
+			expect(splitText("quarterly-report.pdf", tail(6))).toEqual(
+				parts("quarterly-repo", "rt.pdf"),
+			);
+		});
+
+		it("puts text that is no longer than the end into the start", () => {
+			expect(splitText("a.pdf", tail(6))).toEqual(parts("a.pdf"));
+			expect(splitText("ab.pdf", tail(6))).toEqual(parts("ab.pdf"));
+		});
+
+		it("has no end with 0, a negative or a non-finite count", () => {
+			for (const count of [0, -3, Number.NaN, Number.POSITIVE_INFINITY]) {
+				expect(splitText("filename.txt", tail(count))).toEqual(
+					parts("filename.txt"),
+				);
+			}
+		});
+
+		it("rounds a fractional count down", () => {
+			expect(splitText("abcdef", tail(2.9))).toEqual(parts("abcd", "ef"));
+		});
+
+		it("counts emoji, flags and combining marks as one character", () => {
+			expect(splitText("👋🌍😊🐶", tail(3))).toEqual(parts("👋", "🌍😊🐶"));
+			expect(splitText("trip🇩🇪🇫🇷", tail(2))).toEqual(parts("trip", "🇩🇪🇫🇷"));
+			expect(splitText("family👨‍👩‍👧", tail(1))).toEqual(
+				parts("family", "👨‍👩‍👧"),
+			);
+			expect(splitText("cafés", tail(2))).toEqual(parts("caf", "és"));
+		});
 	});
 
-	describe("with a split function", () => {
-		it("takes an offset as where the end begins", () => {
-			expect(
-				splitText("a/b/file.txt", 6, (text) => text.lastIndexOf("/")),
-			).toEqual({
-				head: "",
-				start: "a/b",
-				end: "/file.txt",
-			});
+	describe("with a delimiter", () => {
+		it("keeps everything from the last delimiter on", () => {
+			expect(splitText("src/lib/split.ts", tail("/")).end).toBe("/split.ts");
 		});
 
-		it("takes a head and an end", () => {
-			expect(
-				splitText("IMG_20261128_4021.jpg", 6, () => ({ head: 4, end: 12 })),
-			).toEqual({
-				head: "IMG_",
-				start: "20261128",
-				end: "_4021.jpg",
-			});
+		it("keeps characters before the delimiter", () => {
+			expect(splitText("report-v2.pdf", tail(".", { before: 2 })).end).toBe(
+				"v2.pdf",
+			);
+			expect(splitText("ab.pdf", tail(".", { before: 9 }))).toEqual(
+				parts("ab.pdf"),
+			);
 		});
 
-		it("falls back to endChars for a missing, negative or non-finite end", () => {
-			for (const end of [undefined, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
-				expect(splitText("filename.txt", 4, () => ({ head: 2, end }))).toEqual({
-					head: "fi",
-					start: "lename",
-					end: ".txt",
-				});
-			}
-			expect(splitText("filename.txt", 4, () => -1).end).toBe(".txt");
+		it("truncates at the end without the delimiter", () => {
+			expect(splitText("Makefile", tail("/"))).toEqual(parts("Makefile"));
+			expect(splitText("Makefile", tail(""))).toEqual(parts("Makefile"));
 		});
 
-		it("has no end when the end is the text's length", () => {
-			expect(splitText("filename.txt", 4, (text) => text.length)).toEqual({
-				head: "",
-				start: "filename.txt",
-				end: "",
-			});
-		});
-
-		it("ignores an invalid head", () => {
-			for (const head of [-1, Number.NaN]) {
-				expect(splitText("abcdef", 2, () => ({ head })).head).toBe("");
-			}
-		});
-
-		it("clamps offsets past the end of the text", () => {
-			expect(splitText("abcdef", 2, () => ({ head: 2, end: 99 }))).toEqual({
-				head: "ab",
-				start: "cdef",
-				end: "",
-			});
-		});
-
-		it("moves offsets inside a character to its beginning", () => {
-			// The flag is two code points, four code units, from 4 to 8.
-			expect(splitText("trip🇩🇪x", 0, () => ({ head: 6, end: 8 }))).toEqual({
-				head: "trip",
-				start: "🇩🇪",
-				end: "x",
-			});
-		});
-
-		it("puts all of the text into the start when head and end leave nothing between them", () => {
-			expect(splitText("abcdef", 2, () => ({ head: 4, end: 2 }))).toEqual({
-				head: "",
-				start: "abcdef",
-				end: "",
-			});
+		it("splits as `otherwise` says without the delimiter", () => {
+			expect(splitText("Makefile", tail("/", { otherwise: tail(3) })).end).toBe(
+				"ile",
+			);
 		});
 	});
 });
 
-describe("afterLast", () => {
-	it("keeps everything from the last delimiter on", () => {
-		expect(splitText("src/lib/split.ts", 6, afterLast("/")).end).toBe(
-			"/split.ts",
+describe("head", () => {
+	it("keeps the first characters", () => {
+		expect(splitText("abcdef", head(2))).toMatchObject({
+			head: "ab",
+			start: "cdef",
+			ratio: 1,
+		});
+		expect(splitText("👋🌍😊", head(1)).head).toBe("👋");
+	});
+
+	it("truncates at the end with a count of 0", () => {
+		expect(splitText("abcdef", head(0))).toEqual(parts("abcdef"));
+	});
+
+	it("keeps everything up to and including the first delimiter", () => {
+		expect(splitText("~/Projects/app/index.ts", head("/")).head).toBe("~/");
+		expect(splitText("ab--cd", head("--")).head).toBe("ab--");
+	});
+
+	it("takes a ratio", () => {
+		expect(splitText("ab-cd", head("-", { ratio: 0.25 })).ratio).toBe(0.25);
+		expect(splitText("abcdef", head(2, { ratio: 1 })).ratio).toBe(1);
+	});
+
+	it("splits as `otherwise` says without the delimiter", () => {
+		expect(splitText("abcdef", head("/"))).toEqual(parts("abcdef"));
+		expect(splitText("abcdef", head("/", { otherwise: tail(2) })).end).toBe(
+			"ef",
 		);
 	});
+});
 
-	it("keeps characters before the delimiter", () => {
-		expect(
-			splitText("report-v2.pdf", 6, afterLast(".", { before: 2 })).end,
-		).toBe("v2.pdf");
-	});
-
-	it("keeps a head", () => {
-		expect(
-			splitText("~/Projects/app/src/index.ts", 6, afterLast("/", { head: 2 })),
-		).toEqual({
-			head: "~/",
-			start: "Projects/app/src",
-			end: "/index.ts",
+describe("ratio", () => {
+	it("keeps no head and no end", () => {
+		expect(splitText("abcdef", ratio(1 / 3))).toEqual({
+			...parts("abcdef"),
+			ratio: 1 / 3,
 		});
-	});
-
-	it("falls back to endChars without the delimiter", () => {
-		expect(splitText("Makefile", 3, afterLast("/")).end).toBe("ile");
-		expect(splitText("Makefile", 3, afterLast("")).end).toBe("ile");
-	});
-
-	it("doesn't move the end into the head", () => {
-		expect(splitText("a/bcdef", 3, afterLast("/", { head: 3 }))).toEqual({
-			head: "a/b",
-			start: "c",
-			end: "def",
-		});
-		// The end stops at the head, which leaves nothing to truncate in between.
-		expect(
-			splitText("ab/cdef", 3, afterLast("/", { before: 9, head: 1 })),
-		).toEqual({ head: "", start: "ab/cdef", end: "" });
 	});
 });
 
 describe("fileName", () => {
 	it("keeps the extension", () => {
-		expect(splitText("quarterly-report.pdf", 6, fileName()).end).toBe(".pdf");
+		expect(splitText("quarterly-report.pdf", fileName()).end).toBe(".pdf");
 	});
 
 	it("keeps characters of the name before the extension", () => {
 		expect(
-			splitText("quarterly-report-v2.pdf", 6, fileName({ before: 2 })).end,
+			splitText("quarterly-report-v2.pdf", fileName({ before: 2 })).end,
 		).toBe("v2.pdf");
 	});
 
 	it("keeps only the last extension", () => {
-		expect(splitText("backup.tar.gz", 6, fileName()).end).toBe(".gz");
+		expect(splitText("backup.tar.gz", fileName()).end).toBe(".gz");
 	});
 
 	it("looks at the file name of a path", () => {
-		expect(splitText("C:\\Users\\me\\notes", 2, fileName()).end).toBe("es");
-		expect(splitText("site.v2/README", 2, fileName()).end).toBe("ME");
 		expect(
-			splitText("a.b/very-long-name.md", 6, fileName({ before: 99 })).end,
+			splitText("a.b/very-long-name.md", fileName({ before: 99 })).end,
 		).toBe("very-long-name.md");
 	});
 
-	it("treats a leading dot as part of the name", () => {
-		expect(splitText("config/.bashrc", 3, fileName()).end).toBe("hrc");
+	it("truncates at the end without an extension, or as `otherwise` says", () => {
+		expect(splitText("C:\\Users\\me\\notes", fileName())).toEqual(
+			parts("C:\\Users\\me\\notes"),
+		);
+		expect(
+			splitText("site.v2/README", fileName({ otherwise: tail(2) })).end,
+		).toBe("ME");
+		// A leading dot is part of the name.
+		expect(
+			splitText("config/.bashrc", fileName({ otherwise: tail(3) })).end,
+		).toBe("hrc");
 	});
 });

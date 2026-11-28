@@ -6,18 +6,23 @@ import type { HTMLAttributes } from "svelte/elements";
  */
 interface SplitIndices {
 	/**
-	 * Where the end begins. Everything from here on stays visible. A missing, negative or
-	 * non-finite value falls back to `endChars`, so returning `text.lastIndexOf("/")` works for
-	 * text without a `/`. Pass `text.length` for no end.
+	 * Where the end begins. Everything from here on stays visible, with the ellipsis right before
+	 * it. A missing, negative or non-finite value means no end, so the text is truncated at its end.
+	 * Not kept with a head or a ratio.
 	 */
 	end?: number;
 	/**
-	 * Where the head ends. With a head, the head stays and everything after it is cut at its
-	 * beginning, until the ellipsis is in the middle of the text. From then on both sides shrink
-	 * and the ellipsis stays in the middle. The end is not kept then. A missing or invalid value
-	 * means no head.
+	 * Where the head ends. The head stays and everything after it is cut at its beginning. Once
+	 * nothing else is left, the head is cut at its end. With a `ratio`, the ellipsis settles there
+	 * instead, and both sides shrink. A missing, invalid or zero value means no head.
 	 */
 	head?: number;
+	/**
+	 * Where the ellipsis settles, as a fraction of the width from the start of the text, from `0`
+	 * to `1`. With a head, once the head takes up that much; without one, at every width. Defaults
+	 * to `1` with a head, so the head is kept as long as it fits. A non-finite value is ignored.
+	 */
+	ratio?: number;
 }
 
 /** Decides where to split `text`. A number is the offset where the end begins. */
@@ -28,19 +33,11 @@ interface MiddleEllipsisProps
 	/** The text to display. Rendered on a single line, with whitespace preserved. */
 	text: string;
 	/**
-	 * How many characters stay visible at the end, such as a file extension and the last few
-	 * characters of the name. Counted in user-perceived characters, so an emoji or a flag counts as
-	 * one. `0` truncates at the end like plain `text-overflow: ellipsis`. Text that is no longer
-	 * than this is truncated at the end too.
+	 * Decides what stays visible, from the text itself: the end, a head at the beginning, or where
+	 * the ellipsis settles. Use the `head`, `tail`, `ratio` and `fileName` helpers, or a function
+	 * that returns the offset where the end begins, or `{ head, end, ratio }`.
 	 *
-	 * @default 6
-	 */
-	endChars?: number;
-	/**
-	 * Decides which part stays visible at the end, and optionally at the beginning, from the
-	 * text itself. Returns the offset where the end begins, or `{ head, end }`. Takes precedence
-	 * over `endChars`, which still applies when the function returns no valid end. See the
-	 * `afterLast` and `fileName` helpers.
+	 * @default tail(6)
 	 */
 	split?: SplitFunction;
 	/**

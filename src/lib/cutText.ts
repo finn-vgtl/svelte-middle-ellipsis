@@ -65,18 +65,19 @@ function longestSuffix(
  * Cuts a text to fit in `available` pixels, or returns `undefined` when all of it fits. When not
  * even the ellipsis fits, it is drawn alone and clipped.
  *
- * Without a head, the start is cut at its end, so the ellipsis sits right before the end. Once the
+ * Without a ratio, the start is cut at its end, so the ellipsis sits right before the end. Once the
  * start is gone, the end is cut at its beginning, so the ellipsis stays where it was.
  *
  * With a head, the head stays whole and everything after it is cut at its beginning, so the
- * ellipsis sits right after the head. Once the ellipsis is in the middle, both sides shrink and
- * it stays there.
+ * ellipsis sits right after the head. Once the ellipsis reaches `ratio` of the width, both sides
+ * shrink and it stays there; with a ratio of `1`, that means the head is cut at its end once
+ * nothing follows it. Without a head, the ellipsis is at the ratio at every width.
  *
  * `measure` gives the width of the text as drawn, so kerning, letters that change shape at the cut
  * and mixed directions count as they look. Without `cut`, it measures the whole text.
  */
 function cutText(
-	{ head, start, end }: SplitText,
+	{ head, start, end, ratio }: SplitText,
 	available: number,
 	measure: (cut?: CutText) => number,
 ): CutText | undefined {
@@ -84,7 +85,7 @@ function cutText(
 	const fits = (cut: CutText) => measure(cut) <= available + 0.01;
 	const nothing = { before: "", after: "" };
 
-	if (!head) {
+	if (ratio === undefined) {
 		const before = longestPrefix(start, (prefix) =>
 			fits({ before: prefix, after: end }),
 		);
@@ -96,31 +97,35 @@ function cutText(
 		return after === undefined ? nothing : { before: "", after };
 	}
 
-	const trailing = start + end;
 	const ellipsis = measure(nothing);
 	if (ellipsis > available + 0.01) return nothing;
 	// The parts are drawn isolated from each other, so their widths add up.
 	const widthOf = (cut: CutText) => measure(cut) - ellipsis;
-	const half = (available - ellipsis) / 2;
+	const space = available - ellipsis;
+	const leading = ratio * space;
 
-	// Until the ellipsis reaches the middle, only what follows the head is cut.
-	if (widthOf({ before: head, after: "" }) <= half + 0.01) {
-		const after = longestSuffix(trailing, (suffix) =>
+	// Until the ellipsis reaches the ratio, only what follows the head is cut.
+	if (head && widthOf({ before: head, after: "" }) <= leading + 0.01) {
+		const after = longestSuffix(start, (suffix) =>
 			fits({ before: head, after: suffix }),
 		);
 		if (after !== undefined) return { before: head, after };
 	}
 
-	// From then on, the end keeps up to half the space, and the head gets the rest, so the
-	// ellipsis stays in the middle to within a character.
+	// From then on, the side after the ellipsis keeps up to its share of the space, and the side
+	// before it gets the rest, so the ellipsis stays at the ratio to within a character.
 	const after =
 		longestSuffix(
-			trailing,
-			(suffix) => widthOf({ before: "", after: suffix }) <= half + 0.01,
+			start,
+			(suffix) =>
+				widthOf({ before: "", after: suffix }) <= space - leading + 0.01,
 			true,
 		) ?? "";
+	// Without a head, both sides come from the same text, so the side before stops where the
+	// side after begins.
+	const source = head || start.slice(0, start.length - after.length);
 	const before =
-		longestPrefix(head, (prefix) => fits({ before: prefix, after }), true) ??
+		longestPrefix(source, (prefix) => fits({ before: prefix, after }), true) ??
 		"";
 	return { before, after };
 }

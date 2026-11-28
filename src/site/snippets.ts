@@ -10,13 +10,13 @@ const INSTALL_COMMANDS = {
 type PackageManager = keyof typeof INSTALL_COMMANDS;
 
 const QUICK_START = `<script lang="ts">
-	import { MiddleEllipsis } from "svelte-middle-ellipsis";
+	import { MiddleEllipsis, tail } from "svelte-middle-ellipsis";
 </script>
 
 <div style="width: 12rem">
 	<MiddleEllipsis
 		text="quarterly-report-final-version-2.pdf"
-		endChars={8}
+		split={tail(8)}
 	/>
 </div>`;
 
@@ -34,24 +34,28 @@ const TRUNCATED_EXAMPLE = `<script lang="ts">
 
 const SPLIT_EXAMPLE = `<script lang="ts">
 	import {
-		afterLast,
 		fileName,
+		head,
 		MiddleEllipsis,
+		ratio,
+		tail,
 	} from "svelte-middle-ellipsis";
 </script>
+
+<!-- The file name of a path, or the last 6 characters without a "/" -->
+<MiddleEllipsis
+	text={path}
+	split={tail("/", { otherwise: tail(6) })}
+/>
 
 <!-- The extension and two characters before it -->
 <MiddleEllipsis text={file} split={fileName({ before: 2 })} />
 
-<!-- The file name of a path -->
-<MiddleEllipsis text={path} split={afterLast("/")} />
+<!-- The prefix up to the first "-", kept as long as it fits -->
+<MiddleEllipsis text={id} split={head("-")} />
 
-<!-- Your own rule: the prefix up to the first "-", then the ellipsis
-     right after it, until it is in the middle -->
-<MiddleEllipsis
-	text={id}
-	split={(text) => ({ head: text.indexOf("-") + 1 })}
-/>`;
+<!-- The ellipsis after the first third, at every width -->
+<MiddleEllipsis text={hash} split={ratio(1 / 3)} />`;
 
 export type { PackageManager };
 export { INSTALL_COMMANDS, QUICK_START, SPLIT_EXAMPLE, TRUNCATED_EXAMPLE };
