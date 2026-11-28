@@ -20,17 +20,33 @@ const QUICK_START = `<script lang="ts">
 	/>
 </div>`;
 
-const TRUNCATED_EXAMPLE = `<script lang="ts">
-	import { MiddleEllipsis } from "svelte-middle-ellipsis";
+const LIST_EXAMPLE = `<script lang="ts">
+	import { MiddleEllipsis, tail } from "svelte-middle-ellipsis";
 
-	let { path }: { path: string } = $props();
-	let truncated = $state(false);
+	let { files }: { files: string[] } = $props();
 </script>
 
-<MiddleEllipsis text={path} showTitle={false} bind:truncated />
-{#if truncated}
-	<button type="button">Show full path</button>
-{/if}`;
+<ul style="max-width: 24rem">
+	{#each files as file (file)}
+		<li><MiddleEllipsis text={file} split={tail(8)} /></li>
+	{/each}
+</ul>`;
+
+/** The playground's settings as code, importing the helper its split uses. */
+const playgroundCode = (text: string, split: string, width: number) => {
+	const helper = split.slice(0, split.indexOf("("));
+	const value = /["{]/.test(text) ? `{${JSON.stringify(text)}}` : `"${text}"`;
+	return `<script lang="ts">
+	import { MiddleEllipsis, ${helper} } from "svelte-middle-ellipsis";
+</script>
+
+<div style="width: ${width}px">
+	<MiddleEllipsis
+		text=${value}
+		split={${split}}
+	/>
+</div>`;
+};
 
 const SPLIT_EXAMPLE = `<script lang="ts">
 	import {
@@ -76,7 +92,8 @@ export type { PackageManager };
 export {
 	ATTACHMENT_EXAMPLE,
 	INSTALL_COMMANDS,
+	LIST_EXAMPLE,
+	playgroundCode,
 	QUICK_START,
 	SPLIT_EXAMPLE,
-	TRUNCATED_EXAMPLE,
 };

@@ -3,7 +3,7 @@
 Middle ellipsis for Svelte 5. Truncates long text in the middle and keeps the end in view, so file names keep their extension and IDs keep their last digits.
 
 ```
-quarterly-report-final-version-2.pdf  →  quarterly-repo…sion-2.pdf
+quarterly-report-final-version-2.pdf  →  quarterly-report-fi…-2.pdf
 ```
 
 The usual CSS approach puts the start in a flex item with `text-overflow: ellipsis` before an end that never shrinks, as the [`MiddleEllipsis` component in Proton's web clients](https://github.com/ProtonMail/WebClients/blob/main/packages/components/components/ellipsis/MiddleEllipsis.tsx) does. It leaves a gap: the ellipsis follows the last character that fits, and the rest of the start stays empty, up to almost a character wide. This component measures the text in its own font instead and cuts it to the most whole characters that fit together with the ellipsis and the end, so the ellipsis sits right against the end at any width.
@@ -65,7 +65,7 @@ All other attributes (`class`, `style`, `id`, `data-*`, event handlers) and [att
 <!-- "src/routes/settings/…/+page.svelte": the file name of a path -->
 <MiddleEllipsis text={path} split={tail("/")} />
 
-<!-- "quarterly-rep…v2.pdf": the extension and two characters before it -->
+<!-- "quarterly-report…-2.pdf": the extension and two characters before it -->
 <MiddleEllipsis text={file} split={fileName({ before: 2 })} />
 
 <!-- "INV-…EXAMPLE-CORP": the prefix up to the first "-", kept as long as it fits -->

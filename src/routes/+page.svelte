@@ -10,13 +10,16 @@
 
 	import CodeBlock from "../site/CodeBlock.svelte";
 	import InstallCommand from "../site/InstallCommand.svelte";
+	import PathCell from "../site/PathCell.svelte";
+	import PATH_CELL_SOURCE from "../site/PathCell.svelte?raw";
 	import Resizable from "../site/Resizable.svelte";
 	import { SITE_NAME } from "../site/site";
 	import {
 		ATTACHMENT_EXAMPLE,
+		LIST_EXAMPLE,
+		playgroundCode,
 		QUICK_START,
 		SPLIT_EXAMPLE,
-		TRUNCATED_EXAMPLE,
 	} from "../site/snippets";
 	import { tooltip } from "../site/tooltip";
 
@@ -24,6 +27,14 @@
 		"Middle ellipsis for Svelte 5. Truncates text in the middle with plain CSS, keeps the end visible, and puts the ellipsis right up against it.";
 
 	const PATH = "src/routes/settings/notifications/+page.svelte";
+	const HASH =
+		"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
+
+	/** The example's own source, importing from the package as users do. */
+	const PATH_CELL_EXAMPLE = PATH_CELL_SOURCE.replace(
+		'"#lib"',
+		'"svelte-middle-ellipsis"',
+	);
 
 	/**
 	 * The playground's `split` choices, each with a text that shows it off. Those that take a count
@@ -65,8 +76,7 @@
 		{
 			label: () => "ratio(1 / 3)",
 			split: () => ratio(1 / 3),
-			sample:
-				"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+			sample: HASH,
 		},
 	];
 
@@ -106,14 +116,19 @@
 		id: string;
 		signatures: string[];
 		body: string;
-		example: string;
+		/** A live example, showing a form or option the split list above doesn't. */
+		demo: { text: string; code: string; split: SplitFunction };
 		options: Option[];
 	}[] = [
 		{
 			id: "tail",
 			signatures: ["tail(count)", "tail(delimiter, options?)"],
 			body: "Keeps the end visible: the last `count` characters, or everything from the last `delimiter` on, the delimiter included. The middle goes first, then the end, so the ellipsis sits right before the end. `tail(0)` truncates at the end. When the end and the ellipsis alone are wider than the space, the end loses its beginning, so the ellipsis stays in front of it.",
-			example: 'tail("/") → src/routes/…/+page.svelte',
+			demo: {
+				text: "IMG_20261114_183522_HDR.jpg",
+				code: "tail(8)",
+				split: tail(8),
+			},
 			options: [
 				{
 					name: "before",
@@ -131,7 +146,11 @@
 			id: "fileName",
 			signatures: ["fileName(options?)"],
 			body: "Keeps the extension, from the last `.` of the file name. Looks past `/` and `\\` in paths, keeps only the last extension of `backup.tar.gz`, and treats `.bashrc` as a name without one.",
-			example: "fileName({ before: 2 }) → quarterly-rep…v2.pdf",
+			demo: {
+				text: "backups/2026/before-the-migration.tar.gz",
+				code: "fileName({ before: 3 })",
+				split: fileName({ before: 3 }),
+			},
 			options: [
 				{
 					name: "before",
@@ -146,7 +165,11 @@
 			id: "head",
 			signatures: ["head(count, options?)", "head(delimiter, options?)"],
 			body: "Keeps the beginning visible: the first `count` characters, or everything up to and including the first `delimiter`. Everything after the head is cut at its beginning, so the ellipsis sits right after the head. Once nothing else is left, the head is cut at its end, like plain `text-overflow: ellipsis`.",
-			example: 'head("-") → INV-…EXAMPLE-CORP',
+			demo: {
+				text: PATH,
+				code: 'head("/", { ratio: 0.5 })',
+				split: head("/", { ratio: 0.5 }),
+			},
 			options: [
 				{
 					name: "ratio",
@@ -164,7 +187,7 @@
 			id: "ratio",
 			signatures: ["ratio(fraction)"],
 			body: "Keeps the ellipsis at `fraction` of the width, from the start of the text, at every width: `0.5` in the middle, `1 / 3` after the first third. Both sides shrink as the space narrows. Clamped to `0`–`1`.",
-			example: "ratio(1 / 3) → sha256:9f86d0…b0f00a08",
+			demo: { text: HASH, code: "ratio(0.5)", split: ratio(0.5) },
 			options: [],
 		},
 	];
@@ -300,6 +323,10 @@
 			</label>
 			<p class="status" aria-live="polite">{truncated ? "Truncated" : "Fits"}</p>
 		</div>
+		<CodeBlock
+			code={playgroundCode(text, presets[preset].label(count), width)}
+			title="Playground.svelte"
+		/>
 	</section>
 
 	<section aria-labelledby="compare-title">
@@ -350,6 +377,7 @@
 				{/each}
 			</ul>
 		</Resizable>
+		<CodeBlock code={LIST_EXAMPLE} title="FileList.svelte" />
 	</section>
 
 	<section id="usage" aria-labelledby="usage-title">
@@ -359,12 +387,20 @@
 			container, or give it a <code>max-width</code> of its own, and it truncates when the text
 			runs out of room. Font, size and colour are inherited.
 		</p>
+		<Resizable width={192} label="Resize the quick start example">
+			<div class="demo-text">
+				<MiddleEllipsis text="quarterly-report-final-version-2.pdf" split={tail(8)} />
+			</div>
+		</Resizable>
 		<CodeBlock code={QUICK_START} title="FileName.svelte" />
 		<p>
 			While the text is truncated, the full text is shown in the native tooltip. Turn that off and
 			read <code>truncated</code> to do something else:
 		</p>
-		<CodeBlock code={TRUNCATED_EXAMPLE} title="PathCell.svelte" />
+		<Resizable width={320} label="Resize the path example">
+			<div class="demo-text"><PathCell path={PATH} /></div>
+		</Resizable>
+		<CodeBlock code={PATH_CELL_EXAMPLE} title="PathCell.svelte" />
 		<ul class="notes">
 			<li>
 				<strong>Accessibility</strong> — screen readers read the full text once, as one word. The
@@ -403,10 +439,7 @@
 		<Resizable width={272} label="Resize the split examples">
 			<ul class="files boxed">
 				<li>
-					<MiddleEllipsis
-						text="src/routes/settings/notifications/+page.svelte"
-						split={tail("/")}
-					/>
+					<MiddleEllipsis text={PATH} split={tail("/", { otherwise: tail(6) })} />
 				</li>
 				<li>
 					<MiddleEllipsis
@@ -420,6 +453,7 @@
 						split={head("-")}
 					/>
 				</li>
+				<li><MiddleEllipsis text={HASH} split={ratio(1 / 3)} /></li>
 			</ul>
 		</Resizable>
 		<CodeBlock code={SPLIT_EXAMPLE} title="Split.svelte" />
@@ -439,7 +473,14 @@
 						>{/each}
 				</h3>
 				<p>{@render prose(helper.body)}</p>
-				<p class="example"><code>{helper.example}</code></p>
+				<figure class="demo">
+					<figcaption><code>split={"{"}{helper.demo.code}{"}"}</code></figcaption>
+					<Resizable width={240} label="Resize the {helper.id} example">
+						<div class="demo-text">
+							<MiddleEllipsis text={helper.demo.text} split={helper.demo.split} />
+						</div>
+					</Resizable>
+				</figure>
 				{#if helper.options.length > 0}
 					{@render optionTable(helper.options, `Options of ${helper.id}`)}
 				{/if}
@@ -620,6 +661,13 @@
 		color: var(--text);
 	}
 
+	/* Part of the playground's box, under the controls. */
+	.playground > :global(.code-block) {
+		border: 0;
+		border-top: 1px solid var(--border);
+		border-radius: 0;
+	}
+
 	.compare {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
@@ -704,8 +752,16 @@
 		margin: 0 0 0.75rem;
 	}
 
-	.helper > .example {
-		color: var(--text);
+	.demo {
+		margin: 0 0 1rem;
+		padding: 0;
+		border: 0;
+		gap: 0.5rem;
+	}
+
+	.demo-text {
+		padding: 0.6rem 1rem;
+		font-size: 0.95rem;
 	}
 
 	section > :global(.resizable) + :global(.code-block),
