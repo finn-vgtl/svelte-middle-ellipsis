@@ -73,6 +73,7 @@
 	let count = $state(8);
 	let preset = $state(0);
 	let truncated = $state(false);
+	let usageFontSize = $state(15);
 
 	/** Switches the preset, and the text along with it unless it was edited. */
 	const choosePreset = (index: number) => {
@@ -226,10 +227,14 @@
 				visible with <code>split</code>. Font, size and colour are inherited.
 			</p>
 			<Resizable width={192} label="Resize the usage example">
-				<div class="demo-text">
+				<div class="demo-text" style:font-size="{usageFontSize}px">
 					<MiddleEllipsis text="quarterly-report-final-version-2.pdf" split={tail(8)} />
 				</div>
 			</Resizable>
+			<label class="field font-size">
+				<span>Font size <output>{usageFontSize}px</output></span>
+				<input type="range" min="10" max="24" bind:value={usageFontSize} />
+			</label>
 		</div>
 		<CodeBlock code={QUICK_START} title="FileName.svelte" />
 	</section>
@@ -439,6 +444,11 @@
 	output {
 		font-family: var(--font-mono);
 		color: var(--text);
+	}
+
+	.font-size {
+		max-width: 16rem;
+		margin-top: 1rem;
 	}
 
 	.status {
