@@ -4,6 +4,8 @@ All notable changes to `svelte-middle-ellipsis` are documented here. The format 
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-29
+
 ### Added
 
 - `MiddleEllipsis`, a component that truncates text in the middle and keeps the end visible, with the ellipsis directly before it, without the gap `text-overflow: ellipsis` leaves after it. Shows the full text in the native tooltip while truncated, exposes whether it is truncated through `bind:truncated`, and gives screen readers the full text.
@@ -14,4 +16,5 @@ All notable changes to `svelte-middle-ellipsis` are documented here. The format 
 - `fileName()` helper, to keep a file's extension, optionally with a few characters before it.
 - `otherwise` option for the helpers that take a delimiter, which sets how text without the delimiter is split, such as `tail("/", { otherwise: tail(6) })`. Without it, that text is truncated at its end.
 
-[Unreleased]: https://github.com/finn-vgtl/svelte-middle-ellipsis/commits/main
+[Unreleased]: https://github.com/finn-vgtl/svelte-middle-ellipsis/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/finn-vgtl/svelte-middle-ellipsis/releases/tag/v0.1.0
