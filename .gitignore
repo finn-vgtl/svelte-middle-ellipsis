@@ -28,3 +28,6 @@ vite.config.ts.timestamp-*
 
 # Vitest coverage reports
 /coverage
+
+# Local screenshots
+/*.png
