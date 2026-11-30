@@ -17,7 +17,14 @@
 
 <script lang="ts">
 	import { type CutText, cutText, cutToFit } from "./cutText";
-	import { ellipsisText, fillProbe, fitsWrapped, type Glue } from "./probe";
+	import {
+		breaksAfter,
+		breaksBefore,
+		ellipsisText,
+		fillProbe,
+		fitsWrapped,
+		type Glue,
+	} from "./probe";
 	import { splitText } from "./split";
 	import type { MiddleEllipsisProps } from "./types";
 
@@ -150,11 +157,11 @@
 		>{#if cut}<span class="drawn" aria-hidden="true"
 				><span class="line"
 					><bdi class="piece" data-text={cut.before}></bdi
-					>{#if glue === "end"}<wbr />{/if}<span
+					>{#if breaksBefore(glue, cut)}<wbr />{/if}<span
 						class="piece"
 						data-text={ellipsisText(glue)}
 					></span
-					>{#if glue === "head"}<wbr />{/if}<bdi
+					>{#if breaksAfter(glue, cut)}<wbr />{/if}<bdi
 						class="piece"
 						data-text={cut.after}
 					></bdi></span
