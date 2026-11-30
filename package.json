@@ -1,6 +1,6 @@
 {
 	"name": "svelte-middle-ellipsis",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "Middle ellipsis for Svelte 5: truncates text in the middle with CSS, keeping the end visible and the ellipsis right up against it.",
 	"license": "MIT",
 	"author": "Finn Voigtländer",
