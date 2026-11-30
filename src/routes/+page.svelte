@@ -62,8 +62,8 @@
 			sample: "INV-2026-000417-EXAMPLE-CORP",
 		},
 		{
-			label: () => "ratio(1 / 3)",
-			split: () => ratio(1 / 3),
+			label: () => "ratio(2 / 3)",
+			split: () => ratio(2 / 3),
 			sample: HASH,
 		},
 	];

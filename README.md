@@ -72,14 +72,14 @@ All other attributes (`class`, `style`, `id`, `data-*`, event handlers) and [att
 <!-- "INV-…EXAMPLE-CORP": the prefix up to the first "-", kept as long as it fits -->
 <MiddleEllipsis text={id} split={head("-")} />
 
-<!-- "sha256:…5d6c15b0f00a08": the ellipsis after the first third, at every width -->
-<MiddleEllipsis text={hash} split={ratio(1 / 3)} />
+<!-- "sha256:9f86d08…0f00a08": the ellipsis after the first two thirds, at every width -->
+<MiddleEllipsis text={hash} split={ratio(2 / 3)} />
 ```
 
 - `tail(count)` keeps the last `count` characters, and `tail(delimiter, options)` everything from the last `delimiter` on, the delimiter included. The middle goes first, then the end, so the ellipsis sits right before the end. `tail(0)` truncates at the end.
 - `fileName(options)` keeps the extension, from the last `.` of the file name. It looks past `/` and `\` in paths, keeps only the last extension of `backup.tar.gz`, and treats `.bashrc` as a name without one.
 - `head(count, options)` keeps the first `count` characters, and `head(delimiter, options)` everything up to and including the first `delimiter`. Everything after the head is cut at its beginning, so the ellipsis sits right after the head. Once nothing else is left, the head is cut at its end, like plain `text-overflow: ellipsis`: `src/…+page.svelte`, `src/…`, `sr…`. Pass `ratio` to have the ellipsis settle at a fraction of the width instead, after which both sides shrink: `head("/", { ratio: 0.5 })` keeps the head until it reaches the middle. Do that when many texts share the head, as paths in one folder do, so they don't all narrow to the same `src/…`.
-- `ratio(fraction)` keeps the ellipsis at `fraction` of the width, from the start of the text, at every width: `0.5` in the middle, `1 / 3` after the first third. Both sides shrink as the space narrows. Clamped to `0`–`1`.
+- `ratio(fraction)` keeps the ellipsis at `fraction` of the width, from the start of the text, at every width: `0.5` in the middle, `2 / 3` after the first two thirds. Both sides shrink as the space narrows. Clamped to `0`–`1`.
 - `tail` with a delimiter and `fileName` take `before`, characters before the delimiter or extension that stay visible too.
 - With a delimiter, `head`, `tail` and `fileName` take `otherwise`, the split for text without the delimiter or extension, such as `tail("/", { otherwise: tail(6) })`. Without it, that text is truncated at its end.
 - Counts are in user-perceived characters, so an emoji or a flag counts as one.

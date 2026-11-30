@@ -207,11 +207,11 @@ function tail(
 
 /**
  * Keeps the ellipsis at `fraction` of the width, from the start of the text, at every width: `0.5`
- * in the middle, `1 / 3` after the first third. Both sides shrink as the space narrows. Clamped to
- * `0`–`1`.
+ * in the middle, `2 / 3` after the first two thirds. Both sides shrink as the space narrows.
+ * Clamped to `0`–`1`.
  *
  * ```svelte
- * <MiddleEllipsis text={hash} split={ratio(1 / 3)} />
+ * <MiddleEllipsis text={hash} split={ratio(2 / 3)} />
  * ```
  */
 function ratio(fraction: number): SplitFunction {

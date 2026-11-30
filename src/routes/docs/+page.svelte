@@ -130,7 +130,7 @@
 		{
 			id: "ratio",
 			signatures: ["ratio(fraction)"],
-			body: "Keeps the ellipsis at `fraction` of the width, from the start of the text, at every width: `0.5` in the middle, `1 / 3` after the first third. Both sides shrink as the space narrows. Clamped to `0`–`1`.",
+			body: "Keeps the ellipsis at `fraction` of the width, from the start of the text, at every width: `0.5` in the middle, `2 / 3` after the first two thirds. Both sides shrink as the space narrows. Clamped to `0`–`1`.",
 			demo: { text: HASH, code: "ratio(0.5)", split: ratio(0.5) },
 			options: [],
 		},
@@ -301,7 +301,7 @@
 					split={head("-")}
 				/>
 			</li>
-			<li><MiddleEllipsis text={HASH} split={ratio(1 / 3)} /></li>
+			<li><MiddleEllipsis text={HASH} split={ratio(2 / 3)} /></li>
 		</ul>
 	</Resizable>
 	<CodeBlock code={SPLIT_EXAMPLE} title="Split.svelte" />
