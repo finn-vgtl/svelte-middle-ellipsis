@@ -452,6 +452,23 @@ describe("MiddleEllipsis", () => {
 			}
 		});
 
+		it("never grows past the lines while narrowing, before it measures again", async () => {
+			const { host, text, drawn } = await mount({
+				text: TITLE.repeat(2),
+				lines: 2,
+				style: "font: 16px monospace; width: 300px",
+			});
+			await cutOf(drawn);
+			const height = rect(host).height;
+			expect(rect(text).height).toBeCloseTo(height, 1);
+			// Laid out at once, before the component sees the new width: the previous cut is still
+			// drawn, and wraps over more lines than fit.
+			for (const width of [250, 200, 150, 100]) {
+				host.style.width = `${width}px`;
+				expect(rect(host).height, `at ${width}px`).toBeCloseTo(height, 1);
+			}
+		});
+
 		it("cuts the end at its beginning once it needs all the lines", async () => {
 			const { drawn } = await mount({
 				text: PATH,

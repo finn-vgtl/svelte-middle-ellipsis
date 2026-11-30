@@ -203,9 +203,12 @@
 
 	/*
 		Clamped to the line count, which also cuts the text at its end before the browser measures
-		it. The probe is clamped alike, so a line the clamp hides shows it doesn't fit.
+		it. The drawn text is clamped alike, so a cut left over from a wider space, which wraps over
+		more lines until the next measure, doesn't grow the box for a frame. The probe too, so a line
+		the clamp hides shows it doesn't fit.
 	*/
 	.multi-line .text,
+	.multi-line .drawn,
 	.multi-line > .probe {
 		display: -webkit-box;
 		-webkit-box-orient: vertical;
