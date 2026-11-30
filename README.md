@@ -30,7 +30,7 @@ Requires Svelte `^5.7.0`.
 </div>
 ```
 
-The component is an inline flex box with `max-width: 100%`. Constrain its container, or give it a `max-width` of its own, and it truncates when the text runs out of room. Font, size and colour are inherited.
+The component is an inline flex box with `max-width: 100%`. Constrain its container, or give it a `max-width` of its own, and it truncates when the text runs out of room. Font, size and colour are inherited. To let it wrap over several lines first, see [Multiple lines](#multiple-lines).
 
 - **Split** — `split` decides what stays visible: the last six characters by default. See [Split helpers](#split-helpers).
 - **Tooltip** — while the text is truncated, the full text is shown in the native tooltip. Bring your own with a tooltip [attachment](#attachments) that reads `title`, or set `showTitle={false}` and read `bind:truncated`.
@@ -39,16 +39,17 @@ The component is an inline flex box with `max-width: 100%`. Constrain its contai
 - **Characters** — `head` and `tail` count grapheme clusters, so an emoji, a flag or a letter with an accent is never cut in half.
 - **Direction** — `dir="auto"` by default, so right-to-left text keeps its end on the left, and left-to-right text stays left-to-right on a right-to-left page. Only pass a `dir` that matches the text: forcing `dir="rtl"` on Latin text puts its end on the left.
 - **Long ends** — with `tail`, when the end and the ellipsis alone are wider than the space, the start disappears and the end loses its beginning, so the ellipsis stays in front of it: `…ge.svelte`.
-- **SSR** — the server sends the full text, truncated at its end by `text-overflow: ellipsis`. Cutting it in the middle and `truncated` wait for the browser to measure it.
+- **SSR** — the server sends the full text, truncated at its end by `text-overflow: ellipsis`, or on its last line by `line-clamp` with `lines`. Cutting it in the middle and `truncated` wait for the browser to measure it.
 
 ## Props
 
 | Prop        | Type            | Default   | Description                                                                         |
 | ----------- | --------------- | --------- | ----------------------------------------------------------------------------------- |
-| `text`      | `string`        | —         | The text to display, on a single line with whitespace preserved. Required.          |
+| `text`      | `string`        | —         | The text to display, with whitespace preserved. Required.                           |
 | `split`     | `SplitFunction` | `tail(6)` | What stays visible: the end, a head, or where the ellipsis settles. See below.      |
 | `showTitle` | `boolean`       | `true`    | Shows the full text in the native tooltip while truncated. A `title` you pass wins. |
 | `truncated` | `boolean`       | `false`   | Bindable, read-only. Whether the text is currently truncated.                       |
+| `lines`     | `number`        | `1`       | How many lines the text may wrap over before it is cut in the middle.               |
 
 All other attributes (`class`, `style`, `id`, `data-*`, event handlers) and [attachments](#attachments) are forwarded to the host `<span>`. Prop types are exported as `MiddleEllipsisProps`, `SplitFunction` and `SplitIndices`, and the helpers' options as `HeadOptions` and `TailOptions`.
 
@@ -90,6 +91,21 @@ All other attributes (`class`, `style`, `id`, `data-*`, event handlers) and [att
 ```svelte
 <MiddleEllipsis text={id} split={(text) => ({ head: text.indexOf(":") + 1, ratio: 0.4 })} />
 ```
+
+## Multiple lines
+
+Pass `lines` to let the text wrap over that many lines before it is cut in the middle:
+
+```svelte
+<!-- A card title over up to two lines that keeps its date -->
+<MiddleEllipsis text={title} split={tail(10)} lines={2} />
+```
+
+- The ellipsis goes on the last line, right before the end, and stays on the end's line. When the end alone needs more than `lines` lines, it loses its beginning, as on one line.
+- With `head`, the ellipsis goes right after the head, and what follows is cut at its beginning.
+- The component is block-level and takes its width from its container. The text wraps at spaces, and anywhere else a line has no room, so paths and URLs wrap too.
+- `ratio`, as a split of its own or as an option of `head`, is ignored.
+- Before the browser measures it, as when rendered on the server, the text is clamped to `lines` lines with `line-clamp`, cut at its end.
 
 ## Attachments
 

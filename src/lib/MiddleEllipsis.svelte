@@ -16,7 +16,8 @@
 </script>
 
 <script lang="ts">
-	import { type CutText, cutText, ELLIPSIS } from "./cutText";
+	import { type CutText, cutText, cutToFit } from "./cutText";
+	import { ellipsisText, fillProbe, fitsWrapped, type Glue } from "./probe";
 	import { splitText } from "./split";
 	import type { MiddleEllipsisProps } from "./types";
 
@@ -25,12 +26,24 @@
 		split = defaultSplit,
 		showTitle = true,
 		truncated = $bindable(false),
+		lines: linesProp = 1,
 		title,
 		class: className,
 		...rest
 	}: MiddleEllipsisProps = $props();
 
 	const parts = $derived(splitText(text, split));
+	/** The line count as a whole number of at least `1`. */
+	const lines = $derived(
+		Number.isFinite(linesProp) ? Math.max(1, Math.floor(linesProp)) : 1,
+	);
+	/**
+	 * What the ellipsis sticks to. Over several lines, there is no ratio: a head keeps the ellipsis
+	 * after it, and without one, the ellipsis precedes the end.
+	 */
+	const glue: Glue = $derived(
+		lines === 1 ? "none" : parts.head ? "head" : "end",
+	);
 
 	let textElement = $state<HTMLSpanElement>();
 	let probeElement = $state<HTMLSpanElement>();
@@ -40,29 +53,6 @@
 	/** Whether the selection includes the text, which then shows as selected as a whole. */
 	let selected = $state(false);
 
-	/**
-	 * Fills the probe like the drawn text: each part isolated, so text in another direction keeps
-	 * to its side of the ellipsis.
-	 */
-	const fillProbe = (probe: HTMLElement, whole: string, value?: CutText) => {
-		if (!value) {
-			probe.textContent = whole;
-			return;
-		}
-		const isolate = (content: string) => {
-			const element = document.createElement("bdi");
-			element.textContent = content;
-			return element;
-		};
-		const ellipsis = document.createElement("span");
-		ellipsis.textContent = ELLIPSIS;
-		probe.replaceChildren(
-			isolate(value.before),
-			ellipsis,
-			isolate(value.after),
-		);
-	};
-
 	// The full text keeps its place in the layout, so its width only changes with the available
 	// width, which the observer sees, and drawing over it never feeds back into it. A new text or a
 	// font that finishes loading changes what fits without resizing it, so both re-measure.
@@ -71,17 +61,30 @@
 		const probe = probeElement;
 		if (!element || !probe) return;
 		const current = parts;
+		const currentGlue = glue;
 		const whole = current.head + current.start + current.end;
 
 		const measure = () => {
-			const next = cutText(
-				current,
-				element.getBoundingClientRect().width,
-				(value) => {
-					fillProbe(probe, whole, value);
-					return probe.getBoundingClientRect().width;
-				},
-			);
+			let next: CutText | undefined;
+			if (currentGlue === "none") {
+				probe.style.width = "";
+				next = cutText(
+					current,
+					element.getBoundingClientRect().width,
+					(value) => {
+						fillProbe(probe, whole, value, currentGlue);
+						return probe.getBoundingClientRect().width;
+					},
+				);
+			} else {
+				// Wraps at the width of the full text, which fills the space.
+				probe.style.width = `${element.getBoundingClientRect().width}px`;
+				// A ratio is not supported over several lines and is left out.
+				next = cutToFit(current, (value) => {
+					fillProbe(probe, whole, value, currentGlue);
+					return fitsWrapped(probe);
+				});
+			}
 			// Left in the probe, the last candidate would end up in copied text in WebKit.
 			probe.textContent = "";
 			cut = next;
@@ -139,15 +142,22 @@
 	dir="auto"
 	{...rest}
 	class={className ? `middle-ellipsis ${className}` : "middle-ellipsis"}
+	class:multi-line={lines > 1}
+	style:--lines={lines > 1 ? lines : undefined}
 	title={title ?? (showTitle && truncated ? text : undefined)}
 	><span class="slot" class:cut class:selected
 		><span class="text" bind:this={textElement}>{text}</span
 		>{#if cut}<span class="drawn" aria-hidden="true"
 				><span class="line"
-					><bdi class="piece" data-text={cut.before}></bdi><span
+					><bdi class="piece" data-text={cut.before}></bdi
+					>{#if glue === "end"}<wbr />{/if}<span
 						class="piece"
-						data-text={ELLIPSIS}
-					></span><bdi class="piece" data-text={cut.after}></bdi></span
+						data-text={ellipsisText(glue)}
+					></span
+					>{#if glue === "head"}<wbr />{/if}<bdi
+						class="piece"
+						data-text={cut.after}
+					></bdi></span
 				></span
 			>{/if}</span
 	><span class="probe" aria-hidden="true" bind:this={probeElement}></span></span
@@ -159,6 +169,13 @@
 		max-width: 100%;
 		min-width: 0;
 		white-space: pre;
+	}
+
+	/* Over several lines, takes its width from its container and wraps anywhere it must. */
+	.multi-line {
+		display: block;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
 	}
 
 	/*
@@ -182,6 +199,19 @@
 		text-overflow: ellipsis;
 		-webkit-user-select: all;
 		user-select: all;
+	}
+
+	/*
+		Clamped to the line count, which also cuts the text at its end before the browser measures
+		it. The probe is clamped alike, so a line the clamp hides shows it doesn't fit.
+	*/
+	.multi-line .text,
+	.multi-line > .probe {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: var(--lines);
+		line-clamp: var(--lines);
+		overflow: hidden;
 	}
 
 	.cut > .text {
