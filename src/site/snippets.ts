@@ -70,8 +70,8 @@ const SPLIT_EXAMPLE = `<script lang="ts">
 <!-- The prefix up to the first "-", kept as long as it fits -->
 <MiddleEllipsis text={id} split={head("-")} />
 
-<!-- The ellipsis after the first third, at every width -->
-<MiddleEllipsis text={hash} split={ratio(1 / 3)} />`;
+<!-- The ellipsis after the first two thirds, at every width -->
+<MiddleEllipsis text={hash} split={ratio(2 / 3)} />`;
 
 const LINES_EXAMPLE = `<script lang="ts">
 	import { MiddleEllipsis, tail } from "svelte-middle-ellipsis";
