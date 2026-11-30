@@ -395,6 +395,19 @@ describe("MiddleEllipsis", () => {
 			return tops;
 		};
 
+		const SIDEBAR_PATH = "src/routes/settings/notifications/email/+page.svelte";
+
+		/** Whether the ellipsis and the first character of `after` fit on a line of `width` together. */
+		const fitsBeside = (host: HTMLElement, after: string, width: number) => {
+			const probe = document.createElement("span");
+			probe.style.cssText = "position: absolute; white-space: pre";
+			probe.textContent = `…${after.slice(0, characterEnds(after)[0])}`;
+			host.append(probe);
+			const fits = rect(probe).width <= width;
+			probe.remove();
+			return fits;
+		};
+
 		/** The rectangle of the first or last line an inline element is on. */
 		const firstLine = (element: Element) => element.getClientRects()[0];
 		const lastLine = (element: Element) => {
@@ -546,6 +559,35 @@ describe("MiddleEllipsis", () => {
 			expect(end.right).toBeLessThanOrEqual(ellipsis.left + 0.5);
 		});
 
+		it("keeps the end whole when it fits in the lines on its own", async () => {
+			const { host, drawn } = await mount({
+				text: SIDEBAR_PATH,
+				lines: 2,
+				split: tail("/"),
+				style: "font: 16px sans-serif",
+			});
+			const widthOf = (value: string) => {
+				const probe = document.createElement("span");
+				probe.style.cssText = "position: absolute; white-space: pre";
+				probe.textContent = value;
+				host.append(probe);
+				const width = rect(probe).width;
+				probe.remove();
+				return width;
+			};
+			// Too narrow for the ellipsis and the end on one line, and wide enough for them on two
+			// lines, wherever the browser breaks them: some break after the slash.
+			const narrowest = widthOf("+page.svelte");
+			const widest = widthOf("…/+page.svelte");
+			for (const share of [0.1, 0.5, 0.9]) {
+				const width = narrowest + share * (widest - narrowest);
+				host.style.width = `${width}px`;
+				await vi.waitFor(() =>
+					expect(drawn()?.after, `at ${width}px`).toBe("/+page.svelte"),
+				);
+			}
+		});
+
 		describe("at every width", () => {
 			const cases = [
 				["a title", TITLE, tail(10)],
@@ -651,7 +693,8 @@ describe("MiddleEllipsis", () => {
 
 							// The ellipsis shares its line with the end after it, or the head before it.
 							const ellipsis = rect(pieces.ellipsis);
-							if (glue === "end" && after) {
+							// Unless not even the ellipsis and the first character of the end fit on one line.
+							if (glue === "end" && after && fitsBeside(host, after, width)) {
 								expect(
 									Math.abs(firstLine(pieces.after).top - ellipsis.top),
 									context,

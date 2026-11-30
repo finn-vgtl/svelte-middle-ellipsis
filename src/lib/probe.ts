@@ -11,6 +11,21 @@ type Glue = "none" | "end" | "head";
 
 const WORD_JOINER = "⁠";
 
+/**
+ * Whether the text may break between the part before the ellipsis and the ellipsis glued to the
+ * end. Not with nothing before it: the break would leave an empty line, and the ellipsis and the
+ * end would wrap over the lines after it, so a shorter end could need more lines than a longer
+ * one, depending on where the browser breaks it.
+ */
+function breaksBefore(glue: Glue, cut: CutText): boolean {
+	return glue === "end" && cut.before !== "";
+}
+
+/** Like `breaksBefore`, between the ellipsis glued to the head and the part after it. */
+function breaksAfter(glue: Glue, cut: CutText): boolean {
+	return glue === "head" && cut.after !== "";
+}
+
 /** The ellipsis as drawn, with the word joiner on the side it sticks to. */
 function ellipsisText(glue: Glue): string {
 	if (glue === "end") return ELLIPSIS + WORD_JOINER;
@@ -40,8 +55,10 @@ function fillProbe(
 	const ellipsis = document.createElement("span");
 	ellipsis.textContent = ellipsisText(glue);
 	const pieces: Node[] = [isolate(cut.before), ellipsis, isolate(cut.after)];
-	if (glue === "end") pieces.splice(1, 0, document.createElement("wbr"));
-	if (glue === "head") pieces.splice(2, 0, document.createElement("wbr"));
+	if (breaksBefore(glue, cut))
+		pieces.splice(1, 0, document.createElement("wbr"));
+	if (breaksAfter(glue, cut))
+		pieces.splice(2, 0, document.createElement("wbr"));
 	probe.replaceChildren(...pieces);
 }
 
@@ -59,4 +76,4 @@ function fitsWrapped(probe: HTMLElement): boolean {
 }
 
 export type { Glue };
-export { ellipsisText, fillProbe, fitsWrapped };
+export { breaksAfter, breaksBefore, ellipsisText, fillProbe, fitsWrapped };
