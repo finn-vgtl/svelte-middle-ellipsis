@@ -30,7 +30,10 @@ type SplitFunction = (text: string) => number | SplitIndices;
 
 interface MiddleEllipsisProps
 	extends Omit<HTMLAttributes<HTMLSpanElement>, "children"> {
-	/** The text to display. Rendered on a single line, with whitespace preserved. */
+	/**
+	 * The text to display, with whitespace preserved. Rendered on a single line, or wrapped over up
+	 * to `lines` lines.
+	 */
 	text: string;
 	/**
 	 * Decides what stays visible, from the text itself: the end, a head at the beginning, or where
@@ -55,6 +58,16 @@ interface MiddleEllipsisProps
 	 * @default false
 	 */
 	truncated?: boolean;
+	/**
+	 * How many lines the text may wrap over before it is cut in the middle. The ellipsis goes on
+	 * the last line, right before the end, or right after the head with a `head` split. With more
+	 * than one line, the component is block-level and takes its width from its container, the text
+	 * wraps at spaces, and anywhere else a line has no room, and a `ratio` is ignored. A value
+	 * that isn't a whole number of at least `1` is rounded down, or counts as `1`.
+	 *
+	 * @default 1
+	 */
+	lines?: number;
 }
 
 export type { MiddleEllipsisProps, SplitFunction, SplitIndices };

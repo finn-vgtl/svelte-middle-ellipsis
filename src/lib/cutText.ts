@@ -62,11 +62,57 @@ function longestSuffix(
 }
 
 /**
+ * Cuts a text so that `fits` accepts it, or returns `undefined` when all of it fits. Without
+ * `cut`, `fits` checks the whole text. Needs no widths, so it works for any layout, such as text
+ * wrapped over several lines, as long as a text that fits still fits with a character less. Has no
+ * ratio: with a head, the ellipsis follows the head, and without one, it precedes the end.
+ *
+ * Without a head, the start is cut at its end, so the ellipsis sits right before the end. Once the
+ * start is gone, the end is cut at its beginning, so the ellipsis stays where it was. When not even
+ * the ellipsis fits, it is drawn alone and clipped.
+ *
+ * With a head, everything after the head is cut at its beginning, so the ellipsis sits right after
+ * the head. Once nothing follows it, the head is cut at its end.
+ */
+function cutToFit(
+	{ head, start, end }: Pick<SplitText, "head" | "start" | "end">,
+	fits: (cut?: CutText) => boolean,
+): CutText | undefined {
+	if (fits()) return undefined;
+
+	if (head) {
+		if (fits({ before: head, after: "" })) {
+			const after =
+				longestSuffix(start, (suffix) =>
+					fits({ before: head, after: suffix }),
+				) ?? "";
+			return { before: head, after };
+		}
+		const before =
+			longestPrefix(
+				head,
+				(prefix) => fits({ before: prefix, after: "" }),
+				true,
+			) ?? "";
+		return { before, after: "" };
+	}
+
+	const before = longestPrefix(start, (prefix) =>
+		fits({ before: prefix, after: end }),
+	);
+	if (before !== undefined) return { before, after: end };
+	// The ellipsis stays in front of the end, which loses its beginning instead.
+	const after = longestSuffix(end, (suffix) =>
+		fits({ before: "", after: suffix }),
+	);
+	return { before: "", after: after ?? "" };
+}
+
+/**
  * Cuts a text to fit in `available` pixels, or returns `undefined` when all of it fits. When not
  * even the ellipsis fits, it is drawn alone and clipped.
  *
- * Without a ratio, the start is cut at its end, so the ellipsis sits right before the end. Once the
- * start is gone, the end is cut at its beginning, so the ellipsis stays where it was.
+ * Without a ratio, the text is cut as `cutToFit` does.
  *
  * With a head, the head stays whole and everything after it is cut at its beginning, so the
  * ellipsis sits right after the head. Once the ellipsis reaches `ratio` of the width, both sides
@@ -81,21 +127,10 @@ function cutText(
 	available: number,
 	measure: (cut?: CutText) => number,
 ): CutText | undefined {
-	if (measure() <= available + 0.01) return undefined;
-	const fits = (cut: CutText) => measure(cut) <= available + 0.01;
+	const fits = (cut?: CutText) => measure(cut) <= available + 0.01;
+	if (ratio === undefined) return cutToFit({ head: "", start, end }, fits);
+	if (fits()) return undefined;
 	const nothing = { before: "", after: "" };
-
-	if (ratio === undefined) {
-		const before = longestPrefix(start, (prefix) =>
-			fits({ before: prefix, after: end }),
-		);
-		if (before !== undefined) return { before, after: end };
-		// The ellipsis stays in front of the end, which loses its beginning instead.
-		const after = longestSuffix(end, (suffix) =>
-			fits({ before: "", after: suffix }),
-		);
-		return after === undefined ? nothing : { before: "", after };
-	}
 
 	const ellipsis = measure(nothing);
 	if (ellipsis > available + 0.01) return nothing;
@@ -131,4 +166,4 @@ function cutText(
 }
 
 export type { CutText };
-export { cutText, ELLIPSIS };
+export { cutText, cutToFit, ELLIPSIS };

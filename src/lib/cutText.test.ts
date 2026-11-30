@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type CutText, cutText } from "./cutText";
+import { type CutText, cutText, cutToFit, ELLIPSIS } from "./cutText";
 import {
 	fileName,
 	head,
@@ -304,6 +304,72 @@ describe("cutText", () => {
 			expect(cut(PATH, head("/", { ratio: 0.25 }), 13.5)).toEqual({
 				before: "src",
 				after: PATH.slice(-9),
+			});
+		});
+	});
+
+	describe("cutToFit", () => {
+		/**
+		 * Wraps like `overflow-wrap: anywhere` in a monospace font: `columns` characters a line, the
+		 * ellipsis counting as one, and fits in `lines` lines.
+		 */
+		const wrapped =
+			(parts: SplitText, columns: number, lines: number) => (cut?: CutText) => {
+				const drawn = cut
+					? cut.before + ELLIPSIS + cut.after
+					: parts.head + parts.start + parts.end;
+				return Math.ceil(characters(drawn).length / columns) <= lines;
+			};
+		const cutWrapped = (
+			text: string,
+			split: Parameters<typeof splitText>[1],
+			columns: number,
+			lines: number,
+		) => {
+			const parts = splitText(text, split);
+			return cutToFit(parts, wrapped(parts, columns, lines));
+		};
+
+		it("does not cut a text that fits in the lines", () => {
+			expect(cutWrapped(TEXT, tail(6), 18, 2)).toBeUndefined();
+			expect(cutWrapped(TEXT, tail(6), 17, 2)).toBeDefined();
+		});
+
+		it("fills the lines and keeps the end", () => {
+			// Two lines of ten: thirteen characters, the ellipsis and the six of the end.
+			expect(cutWrapped(TEXT, tail(6), 10, 2)).toEqual({
+				before: TEXT.slice(0, 13),
+				after: "-2.pdf",
+			});
+		});
+
+		it("cuts the end at its beginning once it needs all the lines", () => {
+			// Two lines of four hold the ellipsis and seven characters.
+			expect(cutWrapped(PATH, tail("/"), 4, 2)).toEqual({
+				before: "",
+				after: ".svelte",
+			});
+		});
+
+		it("keeps the head and cuts what follows it at its beginning", () => {
+			expect(cutWrapped(PATH, head("/"), 5, 2)).toEqual({
+				before: "src/",
+				after: PATH.slice(-5),
+			});
+		});
+
+		it("cuts the head at its end once nothing else fits", () => {
+			expect(cutWrapped(PATH, head("/"), 2, 2)).toEqual({
+				before: "src",
+				after: "",
+			});
+		});
+
+		it("ignores a ratio", () => {
+			const parts = splitText(PATH, head("/", { ratio: 0.5 }));
+			expect(cutToFit(parts, wrapped(parts, 5, 2))).toEqual({
+				before: "src/",
+				after: PATH.slice(-5),
 			});
 		});
 	});

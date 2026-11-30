@@ -2,8 +2,10 @@ import { createAttachmentKey } from "svelte/attachments";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 
+import type { CutText } from "./cutText";
 import MiddleEllipsis from "./MiddleEllipsis.svelte";
-import { head, ratio } from "./split";
+import { fillProbe, fitsWrapped } from "./probe";
+import { characterEnds, fileName, head, ratio, splitText, tail } from "./split";
 import type { MiddleEllipsisProps } from "./types";
 
 const TEXT = "quarterly-report-final-version-2.pdf";
@@ -376,6 +378,282 @@ describe("MiddleEllipsis", () => {
 			const { host } = await mount({ text: TEXT, class: "file-name" });
 			expect(host.className).toContain("middle-ellipsis");
 			expect(host.className).toContain("file-name");
+		});
+	});
+
+	describe("lines", () => {
+		const TITLE =
+			"Quarterly planning notes for the platform team offsite, 2026-11-30";
+
+		/** The tops of the lines an inline element is laid out on, a pixel apart at least. */
+		const lineTops = (element: Element | Range) => {
+			const tops: number[] = [];
+			for (const { top, width } of element.getClientRects()) {
+				if (width > 0 && tops.every((other) => Math.abs(other - top) > 1))
+					tops.push(top);
+			}
+			return tops;
+		};
+
+		/** The rectangle of the first or last line an inline element is on. */
+		const firstLine = (element: Element) => element.getClientRects()[0];
+		const lastLine = (element: Element) => {
+			const rects = element.getClientRects();
+			return rects[rects.length - 1];
+		};
+
+		it("wraps without cutting while the text fits in the lines", async () => {
+			const { host, text, drawn } = await mount({
+				text: TITLE,
+				lines: 3,
+				style: "font: 16px monospace; width: 300px",
+			});
+			expect(getComputedStyle(host).display).toBe("block");
+			expect(drawn()).toBeUndefined();
+			expect(host.hasAttribute("title")).toBe(false);
+			const range = document.createRange();
+			range.selectNodeContents(text);
+			expect(lineTops(range).length).toBe(3);
+		});
+
+		it("cuts the middle on the last line and keeps the end", async () => {
+			const { host, drawn } = await mount({
+				text: TITLE,
+				lines: 2,
+				split: tail(10),
+				style: "font: 16px monospace; width: 200px",
+			});
+			const { before, after, line } = await cutOf(drawn);
+			expect(after).toBe("2026-11-30");
+			expect(TITLE.startsWith(before)).toBe(true);
+			expect(lineTops(line).length).toBe(2);
+			expect(host.title).toBe(TITLE);
+		});
+
+		it("draws exactly the lines, as high as the clamped full text", async () => {
+			for (const lines of [2, 3]) {
+				const { host, text, drawn, unmount } = await mount({
+					text: TITLE.repeat(3),
+					lines,
+					style: "font: 16px monospace; width: 150px",
+				});
+				const single = await mount({
+					text: "x",
+					style: "font: 16px monospace",
+				});
+				const lineHeight = rect(single.host).height;
+				single.unmount();
+				const { line } = await cutOf(drawn);
+				const box = host.querySelector(".drawn") as HTMLElement;
+				expect(lineTops(line).length).toBe(lines);
+				expect(rect(box).height).toBeCloseTo(lines * lineHeight, 1);
+				expect(rect(text).height).toBeCloseTo(lines * lineHeight, 1);
+				unmount();
+			}
+		});
+
+		it("cuts the end at its beginning once it needs all the lines", async () => {
+			const { drawn } = await mount({
+				text: PATH,
+				lines: 2,
+				split: tail("/"),
+				style: "font: 16px monospace; width: 50px",
+			});
+			const { before, after, line } = await cutOf(drawn);
+			expect(before).toBe("");
+			expect("/+page.svelte".endsWith(after)).toBe(true);
+			expect(after.length).toBeLessThan("/+page.svelte".length);
+			expect(lineTops(line).length).toBeLessThanOrEqual(2);
+		});
+
+		it("keeps the head and cuts what follows it", async () => {
+			const { drawn } = await mount({
+				text: PATH,
+				lines: 2,
+				split: head("/"),
+				style: "font: 16px monospace; width: 120px",
+			});
+			const { before, after } = await cutOf(drawn);
+			expect(before).toBe("src/");
+			expect(PATH.endsWith(after)).toBe(true);
+		});
+
+		it("ignores a ratio", async () => {
+			const { drawn } = await mount({
+				text: PATH,
+				lines: 2,
+				split: ratio(0.5),
+				style: "font: 16px monospace; width: 120px",
+			});
+			const { before, after } = await cutOf(drawn);
+			expect(after).toBe("");
+			expect(PATH.startsWith(before)).toBe(true);
+		});
+
+		it("clamps the full text, which shows until measured", async () => {
+			const { text } = await mount({
+				text: TITLE,
+				lines: 2,
+				style: "font: 16px monospace; width: 100px",
+			});
+			const style = getComputedStyle(text);
+			expect(style.webkitLineClamp).toBe("2");
+			expect(style.overflow).toBe("hidden");
+		});
+
+		it("copies exactly the full text while truncated", async () => {
+			const { text, drawn } = await mount({
+				text: TITLE,
+				lines: 2,
+				style: "font: 16px monospace; width: 150px",
+			});
+			await cutOf(drawn);
+			const selection = document.getSelection() as Selection;
+			selection.selectAllChildren(text);
+			expect(selection.toString()).toBe(TITLE);
+			selection.removeAllRanges();
+		});
+
+		it("keeps the end on the left in right-to-left text", async () => {
+			const { drawn } = await mount({
+				text: "דוח רבעוני סופי של צוות הפלטפורמה גרסה 2.pdf",
+				lines: 2,
+				split: fileName(),
+				style: "font: 16px sans-serif; width: 120px",
+			});
+			const { after, pieces } = await cutOf(drawn);
+			expect(after).toBe(".pdf");
+			const ellipsis = rect(pieces.ellipsis);
+			const end = firstLine(pieces.after);
+			expect(Math.abs(end.top - ellipsis.top)).toBeLessThan(1);
+			expect(end.right).toBeLessThanOrEqual(ellipsis.left + 0.5);
+		});
+
+		describe("at every width", () => {
+			const cases = [
+				["a title", TITLE, tail(10)],
+				["a path", PATH, tail("/")],
+				[
+					"a URL",
+					"https://example.com/very/long/path/to/some/resource?query=string&other=value",
+					tail(12),
+				],
+				[
+					"right-to-left text",
+					"דוח רבעוני סופי של צוות הפלטפורמה גרסה 2.pdf",
+					fileName(),
+				],
+				[
+					"mixed Arabic and Latin text",
+					"مستند التقرير الفصلي النهائي report final.docx",
+					fileName(),
+				],
+				[
+					"emoji, which a fallback font makes taller",
+					"Team offsite 🎉 photos and notes 📸 from the mountains 🏔️, v12",
+					tail(3),
+				],
+				["a head", PATH, head("/")],
+			] as const;
+
+			/** The longest of `candidates` that fits, scanning all of them. */
+			const longest = (
+				candidates: string[],
+				fits: (candidate: string) => boolean,
+			) =>
+				candidates
+					.filter(fits)
+					.reduce(
+						(best, candidate) =>
+							candidate.length > best.length ? candidate : best,
+						"",
+					);
+			const prefixes = (text: string) =>
+				characterEnds(text)
+					.slice(0, -1)
+					.map((end) => text.slice(0, end).trimEnd());
+			const suffixes = (text: string) =>
+				[0, ...characterEnds(text).slice(0, -1)]
+					.slice(1)
+					.map((start) => text.slice(start).trimStart());
+
+			for (const [name, text, split] of cases) {
+				it(`finds the longest cut and keeps the ellipsis in place, with ${name}`, async () => {
+					const parts = splitText(text, split);
+					const glue = parts.head ? "head" : "end";
+					let checked = 0;
+					for (const lines of [2, 3]) {
+						const { host, drawn, unmount } = await mount({
+							text,
+							split,
+							lines,
+							style: "font: 16px sans-serif",
+						});
+						const probe = host.querySelector(".probe") as HTMLElement;
+						// The width of the text on one line, so that it needs more than the lines below.
+						host.style.width = "max-content";
+						host.style.whiteSpace = "pre";
+						const full = rect(host).width;
+						host.style.whiteSpace = "";
+						for (let share = 0.2; share < 0.85; share += 0.05) {
+							const width = (share * full) / lines;
+							host.style.width = `${width}px`;
+							const cut = await vi.waitFor(() => {
+								const value = drawn();
+								expect(value, `cut at ${width}px`).toBeDefined();
+								expect(rect(probe).width).toBeCloseTo(width, 1);
+								return value as NonNullable<typeof value>;
+							});
+							const { before, after, pieces, line } = cut;
+							const context = `${lines} lines at ${width}px: "${before}…${after}"`;
+
+							const fits = (value: CutText) => {
+								fillProbe(probe, text, value, glue);
+								const result = fitsWrapped(probe);
+								probe.textContent = "";
+								return result;
+							};
+							let best: string;
+							let found: string;
+							if (glue === "head" && before === parts.head) {
+								best = longest(suffixes(parts.start), (suffix) =>
+									fits({ before, after: suffix }),
+								);
+								found = after;
+							} else if (glue === "end" && after === parts.end) {
+								best = longest(prefixes(parts.start), (prefix) =>
+									fits({ before: prefix, after }),
+								);
+								found = before;
+							} else {
+								continue;
+							}
+							expect(found, context).toBe(best);
+							checked++;
+							expect(lineTops(line).length, context).toBeLessThanOrEqual(lines);
+
+							// The ellipsis shares its line with the end after it, or the head before it.
+							const ellipsis = rect(pieces.ellipsis);
+							if (glue === "end" && after) {
+								expect(
+									Math.abs(firstLine(pieces.after).top - ellipsis.top),
+									context,
+								).toBeLessThan(1);
+							}
+							// Unless the head and the ellipsis don't fit on one line together.
+							const headWidth = rect(pieces.before).width + ellipsis.width;
+							if (glue === "head" && before && headWidth <= width) {
+								expect(
+									Math.abs(lastLine(pieces.before).top - ellipsis.top),
+									context,
+								).toBeLessThan(1);
+							}
+						}
+						unmount();
+					}
+					expect(checked).toBeGreaterThan(5);
+				});
+			}
 		});
 	});
 });
