@@ -147,8 +147,11 @@ function cutText(
 		if (after !== undefined) return { before: head, after };
 	}
 
-	// From then on, the side after the ellipsis keeps up to its share of the space, and the side
-	// before it gets the rest, so the ellipsis stays at the ratio to within a character.
+	// From then on, each side keeps what fits in its own share of the space, so the ellipsis stays
+	// at the ratio to within a character. Neither side takes what the other leaves over: that would
+	// tie them together, and a character more on one side would cost the other one, so the text
+	// would shift back and forth as the space widens. Each side only grows instead, for up to a
+	// character of space left over on each.
 	const after =
 		longestSuffix(
 			start,
@@ -160,8 +163,13 @@ function cutText(
 	// side after begins.
 	const source = head || start.slice(0, start.length - after.length);
 	const before =
-		longestPrefix(source, (prefix) => fits({ before: prefix, after }), true) ??
-		"";
+		longestPrefix(
+			source,
+			(prefix) =>
+				widthOf({ before: prefix, after: "" }) <= leading + 0.01 &&
+				fits({ before: prefix, after }),
+			true,
+		) ?? "";
 	return { before, after };
 }
 
