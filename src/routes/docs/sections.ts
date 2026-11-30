@@ -17,6 +17,7 @@ const DOC_SECTIONS: DocSection[] = [
 		title: "Guides",
 		items: [
 			{ id: "choosing", title: "Choosing what stays visible" },
+			{ id: "lines", title: "Multiple lines" },
 			{ id: "attachments", title: "Attachments" },
 		],
 	},

@@ -73,6 +73,20 @@ const SPLIT_EXAMPLE = `<script lang="ts">
 <!-- The ellipsis after the first third, at every width -->
 <MiddleEllipsis text={hash} split={ratio(1 / 3)} />`;
 
+const LINES_EXAMPLE = `<script lang="ts">
+	import { MiddleEllipsis, tail } from "svelte-middle-ellipsis";
+</script>
+
+<!-- A card title over up to two lines that keeps its date -->
+<h3 class="card-title">
+	<MiddleEllipsis text={title} split={tail(10)} lines={2} />
+</h3>
+
+<!-- A path in a narrow sidebar that keeps its file name -->
+<nav style="width: 10rem">
+	<MiddleEllipsis text={path} split={tail("/")} lines={2} />
+</nav>`;
+
 const ATTACHMENT_EXAMPLE = `<script lang="ts">
 	import { MiddleEllipsis, tail } from "svelte-middle-ellipsis";
 	import { tooltip } from "./tooltip";
@@ -92,6 +106,7 @@ export type { PackageManager };
 export {
 	ATTACHMENT_EXAMPLE,
 	INSTALL_COMMANDS,
+	LINES_EXAMPLE,
 	LIST_EXAMPLE,
 	playgroundCode,
 	QUICK_START,

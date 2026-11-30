@@ -18,15 +18,19 @@
 	import { SITE_NAME } from "../../site/site";
 	import {
 		ATTACHMENT_EXAMPLE,
+		LINES_EXAMPLE,
 		QUICK_START,
 		SPLIT_EXAMPLE,
 	} from "../../site/snippets";
 	import { tooltip } from "../../site/tooltip";
 
 	const description =
-		"Documentation for svelte-middle-ellipsis: installation, reading truncated, choosing what stays visible, attachments, and every prop and split helper with its options.";
+		"Documentation for svelte-middle-ellipsis: installation, reading truncated, choosing what stays visible, multiple lines, attachments, and every prop and split helper with its options.";
 
 	const PATH = "src/routes/settings/notifications/+page.svelte";
+	const CARD_TITLE =
+		"Notes from the platform team offsite in the mountains, 2026-11-30";
+	const SIDEBAR_PATH = "src/routes/settings/notifications/email/+page.svelte";
 	const HASH =
 		"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
 
@@ -158,7 +162,7 @@
 			name: "text",
 			type: "string",
 			fallback: "—",
-			body: "The text to display, on a single line with whitespace preserved. Required.",
+			body: "The text to display, with whitespace preserved. Required.",
 		},
 		{
 			name: "split",
@@ -177,6 +181,12 @@
 			type: "boolean",
 			fallback: "false",
 			body: "Bindable, read-only. Whether the text is currently truncated.",
+		},
+		{
+			name: "lines",
+			type: "number",
+			fallback: "1",
+			body: "How many lines the text may wrap over before it is cut in the middle. With more than one, the component is block-level and a `ratio` is ignored.",
 		},
 	];
 </script>
@@ -207,7 +217,8 @@
 	<p>
 		The component is an inline flex box with <code>max-width: 100%</code>. Constrain its
 		container, or give it a <code>max-width</code> of its own, and it truncates when the text runs
-		out of room. Font, size and colour are inherited. Drag the handle:
+		out of room. Font, size and colour are inherited. To let it wrap first, see
+		<a href="#lines">Multiple lines</a>. Drag the handle:
 	</p>
 	<Resizable width={192} label="Resize the quick start example">
 		<div class="demo-text">
@@ -254,8 +265,9 @@
 			<code>dir="rtl"</code> on Latin text puts its end on the left.
 		</li>
 		<li>
-			<strong>SSR</strong> — the server sends the full text, truncated at its end. Cutting it in
-			the middle and <code>truncated</code> wait for the browser to measure it.
+			<strong>SSR</strong> — the server sends the full text, truncated at its end, on its last
+			line with <code>lines</code>. Cutting it in the middle and <code>truncated</code> wait for
+			the browser to measure it.
 		</li>
 	</ul>
 </section>
@@ -293,6 +305,28 @@
 		</ul>
 	</Resizable>
 	<CodeBlock code={SPLIT_EXAMPLE} title="Split.svelte" />
+</section>
+
+<section>
+	<h2 id="lines">Multiple lines</h2>
+	<p>
+		Pass <code>lines</code> to let the text wrap over that many lines before it is cut. The
+		ellipsis goes on the last line, right before the end, or right after the head with
+		<code>head</code>. The component then takes its width from its container, and the text wraps
+		at spaces, and anywhere else a line has no room, so paths and URLs wrap too. A
+		<code>ratio</code> is ignored. Drag the handles:
+	</p>
+	<Resizable width={288} label="Resize the card title example">
+		<div class="demo-text card-title">
+			<MiddleEllipsis text={CARD_TITLE} split={tail(10)} lines={2} />
+		</div>
+	</Resizable>
+	<Resizable width={160} label="Resize the sidebar path example">
+		<div class="demo-text">
+			<MiddleEllipsis text={SIDEBAR_PATH} split={tail("/")} lines={2} />
+		</div>
+	</Resizable>
+	<CodeBlock code={LINES_EXAMPLE} title="Lines.svelte" />
 </section>
 
 <section>
@@ -444,6 +478,12 @@
 		flex-direction: column;
 		gap: 0.5rem;
 		margin: 0;
+	}
+
+	.card-title {
+		font-size: 1.05rem;
+		font-weight: 600;
+		line-height: 1.35;
 	}
 
 	figcaption {
