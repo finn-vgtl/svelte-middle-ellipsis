@@ -8,6 +8,10 @@ All notable changes to `svelte-middle-ellipsis` are documented here. The format 
 
 - `lines` prop, which lets the text wrap over up to that many lines before it is cut in the middle, such as `lines={2}` for a card title that keeps its date. The ellipsis goes on the last line, right before the end, or right after the head with `head`. With more than one line, the component is block-level, wraps paths and URLs anywhere they have no room, and ignores `ratio`. Defaults to `1`, which keeps the single-line behaviour.
 
+### Changed
+
+- With a `ratio`, or a `head` with a `ratio` once the ellipsis has settled, each side of the ellipsis now keeps only what fits in its own share of the width. Before, the side before the ellipsis took whatever the other side left over, so a character more after the ellipsis could cost one before it, and the text shifted back and forth while the width grew. Now neither side loses a character as the space widens, for up to a character of unused space on each side.
+
 ## [0.1.0] - 2026-11-29
 
 ### Added

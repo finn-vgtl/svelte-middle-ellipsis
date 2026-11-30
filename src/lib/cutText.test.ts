@@ -152,6 +152,38 @@ describe("cutText", () => {
 			}
 		}
 
+		it("never takes a character from either side as the space widens", () => {
+			for (const split of [
+				ratio(1 / 3),
+				ratio(0.5),
+				head("/", { ratio: 0.25 }),
+				() => ({ head: 4, ratio: 0.5 }),
+				head("/"),
+				afterSlash,
+			]) {
+				for (const scale of [even, uneven]) {
+					const parts = splitText(PATH, split);
+					const measure = measurer(parts, scale);
+					let previous: CutText | undefined;
+					for (const width of widths(PATH, 0.125, scale)) {
+						const result = cutText(parts, width, measure) as CutText;
+						if (previous) {
+							const context = `at ${width}: "${previous.before}…${previous.after}" to "${result.before}…${result.after}"`;
+							expect(
+								characters(result.before).length,
+								context,
+							).toBeGreaterThanOrEqual(characters(previous.before).length);
+							expect(
+								characters(result.after).length,
+								context,
+							).toBeGreaterThanOrEqual(characters(previous.after).length);
+						}
+						previous = result;
+					}
+				}
+			}
+		});
+
 		it("is never a character short without a ratio", () => {
 			for (const scale of [even, uneven]) {
 				const parts = splitText(PATH, afterSlash);
@@ -227,19 +259,26 @@ describe("cutText", () => {
 		});
 
 		it("keeps the ellipsis in the middle once it gets there, cutting into the end", () => {
-			// Half of the space beside the ellipsis holds five characters, the other half six. The
-			// head is wider than half, so both sides shrink, and the end the split set is cut too.
+			// Each half of the space beside the ellipsis holds five characters and three quarters of
+			// another. The head is wider than half, so both sides shrink, and the end the split set is
+			// cut too. Neither side gets what the other leaves over.
 			expect(cut(TEXT, split, 12.5)).toEqual({
-				before: "quarte",
+				before: "quart",
 				after: "2.pdf",
 			});
 		});
 
-		it("keeps the whole head once centred when it fits", () => {
-			// Half of the space beside the ellipsis holds three characters, and the rest the head.
+		it("cuts the head to its half once it is wider, even with space left over", () => {
+			// Each half of the space beside the ellipsis holds three characters and three quarters of
+			// another, so the head loses a character, though the half after it has room to spare.
 			expect(cut(PATH, () => ({ head: 4, ratio: 0.5 }), 8.5)).toEqual({
-				before: "src/",
+				before: "src",
 				after: "lte",
+			});
+			// With room for the head in its half, it is whole, and what follows it fills the rest.
+			expect(cut(PATH, () => ({ head: 4, ratio: 0.5 }), 9.5)).toEqual({
+				before: "src/",
+				after: "elte",
 			});
 		});
 
